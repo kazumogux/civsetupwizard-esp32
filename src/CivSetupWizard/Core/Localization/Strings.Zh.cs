@@ -16,6 +16,12 @@ public static partial class Strings
             ["nav.next"] = "下一步",
             ["nav.close"] = "完成",
             ["hint.step"] = "第 {0} 步 / 共 {1} 步",
+            ["s1.hint.ready"] = "如果同意，请按右下角的「下一步」。接下来：确认所需物品。",
+            ["s2.hint"] = "准备好所有物品后，请按右下角的「下一步」。接下来：烧录 ESP32。",
+            ["s4.hint"] = "确认主机设置后，请按右下角的「下一步」。接下来：准备 SD 卡。",
+            ["s5.hint.ready"] = "可以继续了。按右下角的「下一步」进入安装步骤。",
+            ["s7.hint"] = "这一步是可选的。选择您想安装的软件，或直接按右下角的「下一步」。",
+            ["s9.hint"] = "这是最后一个画面。按右下角的「完成」关闭。",
             ["log.show"] = "显示详情",
             ["log.hide"] = "隐藏详情",
 
@@ -63,7 +69,7 @@ public static partial class Strings
                 "- kaiHEN（可自动下载）：第 5 步会下载固定版本并放到 SD 卡上。",
             ["s2.group3.heading"] = "3. 启用 exFAT 用（可选；在第 5 步放置，在第 8 步运行）",
             ["s2.group3.body"] =
-                "- AIO NX2 Local Updater v1.0.1 中的 nx2-exfat-installer.nro（会尝试自动下载）：本工具会尝试从官方来源下载并预先选中；如果来源拒绝下载，请手动获取，或从您自己的 AIO 文件夹中选择 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro。本工具绝不附带或再分发。\r\n" +
+                "- AIO NX2 Local Updater v1.0.1 中的 nx2-exfat-installer.nro（自己准备）：不会自动下载。请下载并解压 AIO，然后用「选择文件」从该文件夹中选择 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro。本工具绝不附带或再分发。\r\n" +
                 "- prod.keys（自己准备）：与第 1 组相同的文件。\r\n" +
                 "- Switch 1 固件导出文件 nx1_fw/（自己准备）：从您自己的 Switch 1 中导出的文件。本工具绝不附带或自动下载。\r\n" +
                 "- Switch 2 固件 23.0.1 文件 firmwares/NX2_23_0_1/（自己准备）：需要以文件形式准备，与主机自身的系统版本是两回事。本工具绝不附带或自动下载。\r\n" +
@@ -97,7 +103,7 @@ public static partial class Strings
             ["s3.write"] = "开始烧录",
             ["s3.writing"] = "正在烧录…",
             ["s3.ready"] = "请选择 COM 端口，然后按「确认芯片」。",
-            ["s3.hint.ready"] = "可以继续了。接下来是主机设置和 SD 卡准备。",
+            ["s3.hint.ready"] = "可以继续了。接下来是主机设置和 SD 卡准备。 请按右下角的「下一步」。",
             ["s3.hint.wait"] = "请完成烧录，或选择跳过（开发板已经烧录过），然后才能继续。",
             ["s3.skip"] = "跳过烧录（使用已经烧录好的 ESP32）",
             ["s3.skip.note"] = "只有在您已经有一块烧录了 Civ-Autoloader 的 ESP32 时才选择这一项。没有烧录过的开发板无法在第 6 步（安装）加入大厅。",
@@ -118,7 +124,7 @@ public static partial class Strings
             ["esp.device"] = "已连接：{0} / flash {1} / {2} bps",
             ["esp.md5Unavailable"] = "这个 ROM 无法执行 MD5 校验（{0}）。烧录本身已经完成。",
             ["esp.md5Detail"] = "MD5 不一致（设备 {0} / 期望 {1}）",
-            ["esp.done"] = "烧录和校验已完成。请继续进行主机设置和 SD 卡准备。",
+            ["esp.done"] = "烧录和校验已完成。请继续进行主机设置和 SD 卡准备。 烧录已完成：请按右下角的「下一步」。",
             ["esp.canceled"] = "烧录已停止。",
             ["esp.detail"] = "详情：{0}",
             ["esp.timeout"] = "ESP32-S3 没有及时响应（命令 {0}）。请检查线缆和端口，然后重试。",
@@ -186,7 +192,7 @@ public static partial class Strings
             ["s6.desc"] = "ESP32 会通过主机之间的本地无线通信加入无线大厅，并安装自动加载器存档。不需要连接互联网。",
             ["s6.warn"] = "• 这会覆盖当前用户的 Civ VII 存档，而且没有自动备份。\r\n• 建议使用一个没有游戏进度的单独用户来安装。\r\n• Civ-Autoloader 是 beta 版，尚未在本工具中经过真机验证。删除存档后可以反复重试。\r\n• 整个过程中请保持离线。",
             ["s6.skip"] = "跳过这一步（之后自己安装）",
-            ["s6.hint.ready"] = "可以继续了。",
+            ["s6.hint.ready"] = "可以继续了。 请按右下角的「下一步」。",
             ["s6.hint.wait"] = "请勾选所有步骤，或选择跳过，然后才能继续。",
 
             // ---- S7 homebrew apps ----
@@ -297,7 +303,7 @@ public static partial class Strings
             // ---- S8 exFAT activation (optional) ----
             ["exfat.title"] = "启用 exFAT（可选）",
             ["exfat.desc"] = "这是让 microSD Express（exFAT）可以使用的可选步骤。不需要的话请跳过。",
-            ["exfat.body"] = "在 kaiHEN / ounceshell 运行的状态下，本工具会通过 ounceshell 的 FTP 服务器，把 nx2-exfat-installer.nro 和配套文件（prod.keys / nx1_fw/ / firmwares/NX2_23_0_1/）发送到 sdcard/switch/nx2-exfat-installer/。安装程序可以从官方来源自动下载并预先选中（本工具不附带也不再分发）。固件和 prod.keys 绝不附带或下载。",
+            ["exfat.body"] = "在 kaiHEN / ounceshell 运行的状态下，本工具会通过 ounceshell 的 FTP 服务器，把 nx2-exfat-installer.nro 和配套文件（prod.keys / nx1_fw/ / firmwares/NX2_23_0_1/）发送到 sdcard/switch/nx2-exfat-installer/。安装程序不会自动下载：请用「选择安装程序」从您已下载的 AIO 文件夹中选择 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro（本工具不附带也不再分发）。固件和 prod.keys 绝不附带或下载。",
             ["exfat.warn.ftp"] =
                 "• 前提：主机为 23.0.1，且 kaiHEN / ounceshell 正在运行。\r\n" +
                 "• 在主机上运行它会改写系统数据。没有自动备份——请自己保存好需要的数据。\r\n" +
@@ -362,7 +368,7 @@ public static partial class Strings
             ["exfat.log.heading"] = "日志",
             ["exfat.log.start"] = "正在发送 {0}。",
             ["exfat.skip"] = "跳过这一步（之后自己处理）",
-            ["exfat.hint.ready"] = "可以继续了。请在主机上确认结果。",
+            ["exfat.hint.ready"] = "可以继续了。请在主机上确认结果。 请按右下角的「下一步」。",
             ["exfat.hint.wait.ftp"] = "请发送安装程序，或勾选跳过，然后才能继续。",
             ["exfat.hint.wait.sd"] = "请在第 5 步放置安装程序，或勾选跳过，然后才能继续。",
 
@@ -571,13 +577,11 @@ public static partial class Strings
             ["sd.apps.note"] = "勾选您想要的应用。它们会从发布方的最新发布版下载、缓存，并与 kaiHEN 一起放置。现有文件会先移到一旁。",
             ["sd.apps.downloading"] = "正在获取 {0}…",
             ["sd.exfat.check"] = "同时放置 exFAT 安装程序（nx2-exfat-installer.nro）",
-            ["sd.exfat.autoNote"] = "安装程序会从官方来源（GBAtemp 上 AIO NX2 Local Updater v1.0.1 的附件）自动下载并预先选中。官方没有公布校验和，所以本工具从固定的官方附件 URL 获取，并通过它在 zip 中的路径（SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro）和 NRO 格式来校验。本工具不附带也不再分发。",
+            ["sd.exfat.manualNote"] = "安装程序不会自动下载。请用下面的「选择文件」，从您已下载的 AIO NX2 Local Updater v1.0.1 文件夹中把 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro 作为文件选中。如果您还没有 AIO，请通过「AIO NX2 Local Updater v1.0.1」链接（GBAtemp 主题）获取。本工具不附带也不再分发。",
             ["sd.exfat.layout"] = "目标位置（在这个画面上选择配套文件，把它们放到同一个文件夹）：",
-            ["sd.exfat.pick"] = "改为选择本地安装程序（不自动下载）",
+            ["sd.exfat.pick"] = "选择文件",
             ["sd.exfat.selected"] = "✓ 已选择：{0}（{1}）",
-            ["sd.exfat.cached"] = "✓ 已选择：{0}（{1}）（自动下载）",
-            ["sd.exfat.none"] = "它会在安装时自动下载。",
-
+            ["sd.exfat.none"] = "尚未选择。请用「选择文件」从您的 AIO 文件夹中选择 nx2-exfat-installer.nro（如果不选，放置时会询问是否在不带安装程序的情况下继续）。",
             ["sd.companion.title"] = "同时放置配套文件（启用 exFAT 需要）",
             ["sd.companion.note"] = "运行安装程序需要 prod.keys / nx1_fw/（Switch 1 固件导出文件）/ firmwares/NX2_23_0_1/（Switch 2 FW 23.0.1）。趁 SD 卡还插在 PC 上，在这里选择它们并一起放置。检查只涵盖是否存在、文件数量和总大小（不校验内容）。您也可以只放置安装程序，但在补齐配套文件之前它无法运行（之后手动补齐也可以）。",
             ["sd.companion.prodkeys"] = "放置 prod.keys",
@@ -604,7 +608,7 @@ public static partial class Strings
             ["exfat.send.confirm.body"] = "缺失：{0}\r\n在补齐之前安装程序无法运行。仍然发送安装程序和已选择的配套文件吗？",
 
             ["sd.exfat.selectedNotPlaced"] = "安装程序已选择，但还没有放到 SD 卡上。请按下面的「下载并安装到 SD 卡」重新运行放置（只选择并不会放置）。",
-            ["sd.exfat.notPlacedYet"] = "安装程序还没有放到 SD 卡上。请按下面的「下载并安装到 SD 卡」获取它（如果失败则选择本地文件）并放置。",
+            ["sd.exfat.notPlacedYet"] = "安装程序还没有放到 SD 卡上。请先用「选择文件」选中它，再按下面的「下载并安装到 SD 卡」。",
             ["sd.placement.changed"] = "选择已变更，因此之前的放置记录已被清除。请重新运行「下载并安装到 SD 卡」。",
             ["sd.local.pick"] = "同时放置本地 .nro 文件",
             ["sd.local.selected"] = "本地文件：{0}",
@@ -622,22 +626,14 @@ public static partial class Strings
             ["apps.log.cacheHit"] = "正在使用缓存数据：{0}",
             ["exfat.route.sd.body"] = "您选择了 SD 卡方式，所以这里不会通过 FTP 发送任何内容。安装程序应该已经在 /switch/nx2-exfat-installer/ 中，是在第 5 步放置的。配套文件也应该已在第 5 步放到同一个文件夹。请确认下面的放置状态，然后按照主机上的步骤操作。不再需要 ESP32 了；您可以拔掉它的 USB 线。",
             ["exfat.route.sd.placed"] = "安装程序已放置（/switch/nx2-exfat-installer/nx2-exfat-installer.nro）。",
-            ["exfat.route.sd.notPlaced"] = "没有安装程序的放置记录。请按以下顺序放置：(1) 返回第 5 步，(2) 确认已勾选「同时放置 exFAT 安装程序」，(3) 如果自动下载失败，用「改为选择本地安装程序」从您的 AIO 文件夹中选择 nx2-exfat-installer.nro（只选择并不会放置），(4) 按「下载并安装到 SD 卡」重新运行放置并确认完成，(5) 返回这里。或者跳过这一步。",
+            ["exfat.route.sd.notPlaced"] = "没有安装程序的放置记录。请按以下顺序放置：(1) 返回第 5 步，(2) 确认已勾选「同时放置 exFAT 安装程序」，(3) 用「选择文件」从您已下载的 AIO 文件夹中选择 nx2-exfat-installer.nro（只选择并不会放置），(4) 按「下载并安装到 SD 卡」重新运行放置并确认完成，(5) 返回这里。或者跳过这一步。",
             ["exfat.route.ftp.premise"] = "FTP 方式的要求：把主机和 PC 都连接 ESP32 的 N-Hole，或者连接您家里的局域网（在家里局域网上，请把主机的 DNS 设置为 90DNS）。如果使用 N-Hole，请在发送完成前保持 ESP32 通电。",
-            ["exfat.auto.button"] = "从官方来源自动下载",
-            ["exfat.source.note"] = "来源：AIO NX2 Local Updater v1.0.1（GBAtemp 主题附件）中的 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro。自动下载会从固定的官方附件 URL 获取，并校验 zip 中的路径和 NRO 格式（官方没有公布校验和，所以没有 SHA 固定值）。本工具不附带也不再分发。",
-            ["exfat.fetch.downloading"] = "正在从官方来源下载 AIO NX2 Local Updater v{0}…",
-            ["exfat.fetch.cacheHit"] = "正在使用缓存的安装程序。",
-            ["exfat.fetch.done"] = "已获取安装程序（{0}）。",
-            ["exfat.fetch.failed"] = "自动下载安装程序失败（{0}）。来源（GBAtemp）可能需要登录或阻止自动下载。请通过上面的「AIO NX2 Local Updater v1.0.1」链接手动获取，或从您本地的 AIO 文件夹中选择 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro。",
+            ["exfat.source.note"] = "来源：请用「选择安装程序」从您已下载的 AIO NX2 Local Updater v1.0.1 文件夹中选中 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro。如果您还没有 AIO，请通过「AIO NX2 Local Updater v1.0.1」链接（GBAtemp 主题）获取。它不会自动下载，本工具也不附带或再分发。",
             ["exfat.source.linkText"] = "AIO NX2 Local Updater v1.0.1",
-            ["sd.exfat.fetchFailed.title"] = "无法获取 exFAT 安装程序",
-            ["sd.exfat.fetchFailed.continue"] = "{0}\r\n\r\n放置 kaiHEN 本身可以继续。您可以之后手动添加安装程序（通过上面的链接获取，或从您本地的 AIO 文件夹中选择 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro 并重新放置）。不带安装程序继续吗？",
+            ["sd.exfat.missing.title"] = "尚未选择 exFAT 安装程序",
+            ["sd.exfat.missing.continue"] = "尚未选择安装程序。用「选择文件」从您已下载的 AIO 文件夹中选择 SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro，即可一并放置。\r\n\r\n放置 kaiHEN 本身可以继续。您可以之后手动添加安装程序（通过上面的「AIO NX2 Local Updater v1.0.1」链接获取，或从您本地的 AIO 文件夹中选择 nx2-exfat-installer.nro 并重新放置）。不带安装程序继续吗？",
             ["sd.exfat.skippedNote"] = "（未放置 exFAT 安装程序；您可以之后手动添加）",
             ["sd.install.doneSkippedExFat"] = "{0}（未放置 exFAT 安装程序；您可以之后手动添加）",
-            ["exfat.fetch.notFound"] = "找不到下载的文件：{0}",
-            ["exfat.fetch.tooLarge"] = "下载的文件比预期的更大；已停止：{0}",
-            ["exfat.fetch.entryMissing"] = "AIO zip 中不包含 {0}。这个软件包与预期的不一样。",
             ["s6.esp.sd"] = "出现 \"Install finished\" 后，ESP32 的任务就完成了。您可以拔掉它的 USB 线（启用 exFAT 也不需要 ESP32）。",
             ["s6.esp.ftp"] = "如果 FTP 方式使用 N-Hole，请在应用和安装程序发送完成前保持 ESP32 通电。",
             ["s6.race.title"] = "如果看到 \"Failed\" 画面",

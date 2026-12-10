@@ -9,8 +9,8 @@
     <RootNamespace>CivSetup.Core.Tests</RootNamespace>
     <AssemblyName>CivSetup.Core.Tests</AssemblyName>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
-    <Version>0.1.0</Version>
-    <InformationalVersion>v0.1.0-pre</InformationalVersion>
+    <Version>0.1.1</Version>
+    <InformationalVersion>v0.1.1-pre</InformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,7 +25,6 @@
     <Compile Include="..\..\src\CivSetupWizard\Core\Localization\*.cs" Link="Core\Localization\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\CivSetupWizard\Core\Settings\*.cs" Link="Core\Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\CivSetupWizard\Core\Placement\*.cs" Link="Core\Placement\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\CivSetupWizard\Services\ExFatInstallerFetcher.cs" Link="Linked\ExFatInstallerFetcher.cs" />
     <Compile Include="..\..\src\CivSetupWizard\Services\HttpDownloader.cs" Link="Linked\HttpDownloader.cs" />
   </ItemGroup>
 

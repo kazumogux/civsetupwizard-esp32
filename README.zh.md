@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | [Español](README.es.md) | 中文
 
-**版本 v0.1.0-pre**（预发布）
+**版本 v0.1.1-pre**（预发布）
 
 CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 23.0.1）上通过 Civ VII 安装 kaiHEN。需要 ESP32-S3 开发板和 microSD 卡。
@@ -40,12 +40,10 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
   4 把密钥并写入 ESP32 的 keys 分区；密钥值不会出现在画面、日志或文件中，
   但会**以明文保存在 ESP32 内**。转交开发板前请完整擦除。
 - 没有盗版、游戏备份、NAND 转储或票据相关功能。
-- exFAT 安装器不随工具打包或再分发。向导可从官方
+- exFAT 安装器不随工具打包、再分发，也不会自动下载。请自行下载
   [AIO NX2 Local Updater v1.0.1](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/)
-  的 GBAtemp 附件自动下载并预先选中（官方未公布校验和，因此验证固定附件
-  URL、zip 内路径和 NRO 格式）。如果下载被拒绝（需登录/防机器人），请从链接
-  手动获取，或从你自己的 AIO 文件夹选择
-  `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro`。本工具不会
+  的 GBAtemp 附件并解压，然后在向导中从该文件夹把
+  `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro` 作为文件选中。本工具不会
   打包、下载或解密任天堂固件和 prod.keys。
 - **已在实机验证（2026-12-09/10，开发者的 Switch 2 / 23.0.1）**：ESP32
   写入、SD 准备（包括 FAT32 格式化）、存档安装、kaiHEN 启动（FS 竞争失败
@@ -74,7 +72,7 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 **3. exFAT 激活用（可选；第 5 步放置，第 8 步执行）**
 
 - AIO NX2 Local Updater v1.0.1 内的 `nx2-exfat-installer.nro`
-  （尝试自动下载；不行则手动获取；不打包/再分发）
+  （自己准备：从已下载的 AIO 文件夹选择；不打包/再分发/自动下载）
 - prod.keys（自备，同上）
 - Switch 1 固件转储 `nx1_fw/`（自备；不打包或自动下载）
 - Switch 2 固件 23.0.1 `firmwares/NX2_23_0_1/`（自备，文件形式；
@@ -83,8 +81,8 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 
 | 下载 | 文件 | 需要 |
 | --- | --- | --- |
-| 轻量版 | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64.zip`（约 0.3 MB） | .NET 8 Desktop Runtime |
-| 自包含版 | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64-selfcontained.zip`（约 59 MB） | 无 |
+| 轻量版 | `CivSetupWizard-ESP32-v0.1.1-pre-win-x64.zip`（约 0.3 MB） | .NET 8 Desktop Runtime |
+| 自包含版 | `CivSetupWizard-ESP32-v0.1.1-pre-win-x64-selfcontained.zip`（约 59 MB） | 无 |
 
 两个 zip 都包含 `third_party/Civ-Autoloader/`（许可证和第三方声明），都不
 包含固件或 kaiHEN。

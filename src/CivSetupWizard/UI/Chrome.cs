@@ -52,13 +52,16 @@ internal sealed class StepChips : Control
             return;
         }
 
-        var total = count * ChipWidth + (count - 1) * ChipGap;
-        var x = (Width - total) / 2;
+        // 狭いウィンドウではチップ幅を縮めて全ステップが収まるようにする。
+        var chipWidth = Math.Min(
+            ChipWidth, Math.Max(48, (Width - 16 - (count - 1) * ChipGap) / count));
+        var total = count * chipWidth + (count - 1) * ChipGap;
+        var x = Math.Max(0, (Width - total) / 2);
         var y = (Height - ChipHeight) / 2;
 
         for (var i = 0; i < count; i++)
         {
-            var rect = new Rectangle(x + i * (ChipWidth + ChipGap), y, ChipWidth, ChipHeight);
+            var rect = new Rectangle(x + i * (chipWidth + ChipGap), y, chipWidth, ChipHeight);
             var isCurrent = i == CurrentIndex;
             var isDone = CurrentIndex >= 0 && i < CurrentIndex;
 

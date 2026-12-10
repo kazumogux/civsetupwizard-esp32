@@ -44,10 +44,17 @@ public sealed class MainForm : Form
 
         Text = $"{L.T("app.title")} {AppVersion.Display}";
         StartPosition = FormStartPosition.CenterScreen;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
+        // リサイズ可能にする。固定サイズだと、高 DPI（OS の拡大表示）や
+        // 小さい画面でウィンドウ下部（「次へ」ボタン）が画面外に出てしまう。
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        MinimumSize = new Size(760, 540);
         AutoScaleMode = AutoScaleMode.None;
-        ClientSize = new Size(UiLayout.WindowWidth, UiLayout.WindowHeight);
+        // 初期サイズは作業領域（タスクバーを除く表示範囲）に収める。
+        var workingArea = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, UiLayout.WindowWidth, UiLayout.WindowHeight);
+        ClientSize = new Size(
+            Math.Min(UiLayout.WindowWidth, Math.Max(MinimumSize.Width, workingArea.Width - 16)),
+            Math.Min(UiLayout.WindowHeight, Math.Max(MinimumSize.Height, workingArea.Height - 16)));
         BackColor = Theme.Background;
         Font = Theme.Body();
         DoubleBuffered = true;
@@ -84,6 +91,11 @@ public sealed class MainForm : Form
         Controls.Add(_hint);
         Controls.Add(_back);
         Controls.Add(_next);
+
+        // フッタ（ヒント・戻る・次へ）は本文より常に手前に出す。
+        _hint.BringToFront();
+        _back.BringToFront();
+        _next.BringToFront();
     }
 
     private void BuildPages()
@@ -216,15 +228,23 @@ public sealed class MainForm : Form
         _chips.SetCurrent(_index);
     }
 
+    /// <summary>
+    /// フッタの常時ヒント。全画面で「今なにをするか / 次へを押すとどうなるか」を示す。
+    /// 進めない画面では進めない理由、進める画面では「次へ」の案内を出す。
+    /// </summary>
     private string HintFor(WizardPage page) => _index switch
     {
-        0 => L.T("s1.hint"),
+        0 => L.T(page.CanAdvance ? "s1.hint.ready" : "s1.hint"),
+        1 => L.T("s2.hint"),
         2 => L.T(page.CanAdvance ? "s3.hint.ready" : "s3.hint.wait"),
-        4 when !page.CanAdvance => L.T("s5.hint.wait"),
+        3 => L.T("s4.hint"),
+        4 => L.T(page.CanAdvance ? "s5.hint.ready" : "s5.hint.wait"),
         5 => L.T(page.CanAdvance ? "s6.hint.ready" : "s6.hint.wait"),
+        6 => L.T("s7.hint"),
         7 => L.T(page.CanAdvance
             ? "exfat.hint.ready"
             : PlacementSession.IsSdRoute ? "exfat.hint.wait.sd" : "exfat.hint.wait.ftp"),
+        8 => L.T("s9.hint"),
         _ => L.F("hint.step", _index + 1, _pages.Count),
     };
 
@@ -235,9 +255,12 @@ public sealed class MainForm : Form
         var width = ClientSize.Width;
         var height = ClientSize.Height;
 
-        _brand.Bounds = new Rectangle(UiLayout.Margin, 15, 460, 26);
-        _subtitle.Bounds = new Rectangle(UiLayout.Margin, 41, 460, 18);
-        _languageSwitch.Bounds = new Rectangle(width - UiLayout.Margin - 336, 17, 336, 30);
+        var languageWidth = Math.Min(336, Math.Max(200, width - UiLayout.Margin * 2 - 320));
+        _brand.Bounds = new Rectangle(
+            UiLayout.Margin, 15, Math.Max(160, width - UiLayout.Margin * 2 - languageWidth - 12), 26);
+        _subtitle.Bounds = new Rectangle(UiLayout.Margin, 41, _brand.Width, 18);
+        _languageSwitch.Bounds = new Rectangle(
+            width - UiLayout.Margin - languageWidth, 17, languageWidth, 30);
 
         _chips.Bounds = new Rectangle(0, UiLayout.TopBarHeight, width, UiLayout.ChipsHeight);
 
@@ -247,9 +270,8 @@ public sealed class MainForm : Form
             width,
             Math.Max(0, height - UiLayout.ContentTop - UiLayout.FooterHeight));
 
+        // フッタは常にウィンドウ下端に固定する（本文の高さだけが伸縮する）。
         var footerTop = height - UiLayout.FooterHeight;
-        _hint.Bounds = new Rectangle(UiLayout.Margin, footerTop + 31, 620, 20);
-
         _next.Bounds = new Rectangle(
             width - UiLayout.Margin - UiLayout.NextWidth,
             footerTop + 22,
@@ -260,6 +282,12 @@ public sealed class MainForm : Form
             footerTop + 22,
             UiLayout.BackWidth,
             UiLayout.ButtonHeight);
+        // ヒントはボタンと重ならない幅で、2 行まで折り返す。
+        _hint.Bounds = new Rectangle(
+            UiLayout.Margin,
+            footerTop + 20,
+            Math.Max(120, _back.Left - UiLayout.Margin - 16),
+            44);
     }
 
     protected override void OnPaint(PaintEventArgs e)

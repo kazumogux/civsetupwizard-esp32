@@ -72,11 +72,8 @@ internal sealed class SdPreparationPage : WizardPage
         _catalog = HomebrewResources.LoadCatalog()
             .Where(app => HomebrewStateResolver.AvailabilityOf(app) == HomebrewAvailability.Installable)
             .ToList();
-        // キャッシュ済みインストーラーは選択済みにしておく（自動ダウンロード済み）。
-        if (ExFatInstallerFetcher.TryGetCached(out var cached))
-        {
-            _exFatInstallerPath = cached;
-        }
+        // exFAT インストーラーは自動ダウンロードしない。
+        // ダウンロード済み AIO フォルダ内のファイルを「ファイルを選ぶ」で選んでもらう。
     }
 
     public override string ChipKey => "chip.connect";
@@ -308,6 +305,8 @@ internal sealed class SdPreparationPage : WizardPage
                 stack.Add(appBox, 24, 2);
             }
 
+            stack.AddSeparator(10);
+
             stack.Space(6);
             var exFatBox = Theme.CheckBox(L.T("sd.exfat.check"));
             exFatBox.Checked = _includeExFatInstaller;
@@ -322,22 +321,32 @@ internal sealed class SdPreparationPage : WizardPage
 
             if (_includeExFatInstaller)
             {
-                stack.AddLinkedSmall(L.T("sd.exfat.autoNote"), L.T("exfat.source.linkText"), ExFatInstallerSource.ThreadUrl, 4);
-                stack.AddSmall(L.T("sd.exfat.layout"), 2);
-                stack.AddNotice(ExFatInstallerSource.SdLayout, 6);
+                stack.AddLinkedSmall(L.T("sd.exfat.manualNote"), L.T("exfat.source.linkText"), ExFatInstallerSource.ThreadUrl, 4);
+                // 付随ファイルと同じ「ファイルを選ぶ／選択を外す」ボタン並び。
+                var exFatRowY = stack.Y;
                 var pickExFat = Theme.SecondaryButton(L.T("sd.exfat.pick"));
-                pickExFat.Width = 380;
+                pickExFat.Bounds = new Rectangle(0, exFatRowY, 180, 30);
                 pickExFat.Enabled = !_busy;
                 pickExFat.Click += OnPickExFatClicked;
-                stack.Add(pickExFat, 32, 4);
+                stack.AddAt(pickExFat, pickExFat.Bounds, 0);
 
-                // 選択済み表示はボタンの下。手動選択・自動ダウンロード成功で同じ位置・形式。
+                var clearExFat = Theme.SecondaryButton(L.T("sd.companion.clear"));
+                clearExFat.Bounds = new Rectangle(188, exFatRowY, 140, 30);
+                clearExFat.Enabled = !_busy && _exFatInstallerPath is not null;
+                clearExFat.Click += (_, _) =>
+                {
+                    _exFatInstallerPath = null;
+                    InvalidatePlacement();
+                    ApplyLanguage();
+                };
+                stack.AddAt(clearExFat, clearExFat.Bounds, 0);
+                stack.Space(exFatRowY + 34 - stack.Y);
+
+                // 選択済み表示はボタンの下。
                 if (_exFatInstallerPath is not null && File.Exists(_exFatInstallerPath))
                 {
-                    var isCached = ExFatInstallerFetcher.TryGetCached(out var cachedPath) &&
-                        string.Equals(cachedPath, _exFatInstallerPath, StringComparison.OrdinalIgnoreCase);
                     var exFatStatus = L.F(
-                        isCached ? "sd.exfat.cached" : "sd.exfat.selected",
+                        "sd.exfat.selected",
                         Path.GetFileName(_exFatInstallerPath),
                         ReleaseSource.FormatBytes(new FileInfo(_exFatInstallerPath).Length));
                     var statusLabel = Theme.Label(exFatStatus, 8.6f, FontStyle.Bold, Theme.Accent);
@@ -361,13 +370,18 @@ internal sealed class SdPreparationPage : WizardPage
                         8);
                 }
 
-                // 付随ファイルも SD が PC に挿さっているこの画面で選んで配置する。
-                _companions.Build(stack, this, _busy, () =>
-                {
-                    InvalidatePlacement();
-                    ApplyLanguage();
-                });
+                // 配置先の一覧は選択操作の後、まとめとして最後に置く。
+                stack.AddSmall(L.T("sd.exfat.layout"), 2);
+                stack.AddNotice(ExFatInstallerSource.SdLayout, 6);
+
             }
+
+            // 付随ファイル（prod.keys / nx1_fw / NX2 23.0.1）はインストーラーの下。
+            _companions.Build(stack, this, _busy, () =>
+            {
+                InvalidatePlacement();
+                ApplyLanguage();
+            });
 
             var pickLocal = Theme.SecondaryButton(L.T("sd.local.pick"));
             pickLocal.Width = 320;
@@ -409,11 +423,6 @@ internal sealed class SdPreparationPage : WizardPage
         _installProgressBar = Theme.Progress();
         _installProgressBar.Value = Math.Clamp(_installProgressValue, 0, 100);
         stack.Add(_installProgressBar, 16, 6);
-
-        if (_exFatInstallerPath is not null)
-        {
-            ClearStaleExFatError();
-        }
 
         _installStatus = Theme.Label(
             _installStatusMessage is { } im ? L.Format(im) : string.Empty,
@@ -509,23 +518,6 @@ internal sealed class SdPreparationPage : WizardPage
         return text;
     }
 
-    /// <summary>
-    /// インストーラーが選択済みになったら、古い自動ダウンロード失敗の赤字を消す。
-    /// </summary>
-    private void ClearStaleExFatError()
-    {
-        if (_installStatusMessage is { Key: "exfat.fetch.failed" })
-        {
-            _installStatusMessage = null;
-            _installStatusColor = Theme.Muted;
-            if (_installStatus is not null)
-            {
-                _installStatus.Text = string.Empty;
-                _installStatus.ForeColor = Theme.Muted;
-            }
-        }
-    }
-
     private void OnPickExFatClicked(object? sender, EventArgs e)
     {
         if (_busy)
@@ -553,7 +545,6 @@ internal sealed class SdPreparationPage : WizardPage
         }
 
         _exFatInstallerPath = dialog.FileName;
-        ClearStaleExFatError();
         InvalidatePlacement();
         ApplyLanguage();
     }
@@ -1019,38 +1010,23 @@ internal sealed class SdPreparationPage : WizardPage
                     var installerPath = _exFatInstallerPath;
                     if (installerPath is null || !ExFatPlan.ValidateInstaller(installerPath).Ok)
                     {
-                        // 公式配布元から自動ダウンロードして選択済みにする。
-                        var fetched = await ExFatInstallerFetcher.GetAsync(
-                            _downloader,
-                            downloadProgress,
-                            message => Post(() => SetInstallStatus(message, Theme.Muted)),
-                            _cts.Token).ConfigureAwait(true);
-                        if (!fetched.Ok || fetched.Path is null)
+                        // インストーラーは自動ダウンロードしない。未選択でも
+                        // kaiHEN 配置全体は止めず、続行するか確認する。
+                        // 続行する場合はインストーラーだけ後から手動配置できる。
+                        var answer = MessageBox.Show(
+                            this,
+                            L.T("sd.exfat.missing.continue"),
+                            L.T("sd.exfat.missing.title"),
+                            MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Warning);
+                        if (answer != DialogResult.Yes)
                         {
-                            // インストーラー取得失敗で kaiHEN 配置全体を止めない。
-                            // 続行するか確認し、続行する場合はインストーラーだけ後から手動配置できる。
-                            var reason = L.Format(fetched.Error ?? Msg.Of("exfat.fetch.failed", "-"));
-                            var answer = MessageBox.Show(
-                                this,
-                                L.F("sd.exfat.fetchFailed.continue", reason),
-                                L.T("sd.exfat.fetchFailed.title"),
-                                MessageBoxButtons.YesNo,
-                                MessageBoxIcon.Warning);
-                            if (answer != DialogResult.Yes)
-                            {
-                                SetInstallStatus(
-                                    fetched.Error ?? Msg.Of("exfat.fetch.failed", "-"), Theme.Danger);
-                                return;
-                            }
+                            SetInstallStatus(Msg.Of("sd.exfat.missing.title"), Theme.Danger);
+                            return;
+                        }
 
-                            _exFatSkippedNote = true;
-                            installerPath = null;
-                        }
-                        else
-                        {
-                            installerPath = fetched.Path;
-                            _exFatInstallerPath = installerPath;
-                        }
+                        _exFatSkippedNote = true;
+                        installerPath = null;
                     }
 
                     if (installerPath is not null)

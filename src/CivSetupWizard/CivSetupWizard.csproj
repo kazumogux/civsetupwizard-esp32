@@ -13,9 +13,9 @@
     <RootNamespace>CivSetupWizard</RootNamespace>
     <Product>CivSetupWizard - ESP32</Product>
     <AssemblyTitle>CivSetupWizard - ESP32</AssemblyTitle>
-    <Version>0.1.0</Version>
-    <InformationalVersion>v0.1.0-pre</InformationalVersion>
-    <FileVersion>0.1.0.0</FileVersion>
+    <Version>0.1.1</Version>
+    <InformationalVersion>v0.1.1-pre</InformationalVersion>
+    <FileVersion>0.1.1.0</FileVersion>
     <!-- OS 側のスケーリングに任せ、レイアウトは全 DPI で同一にする -->
     <ApplicationHighDpiMode>DpiUnaware</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>ja;en;es;zh</SatelliteResourceLanguages>

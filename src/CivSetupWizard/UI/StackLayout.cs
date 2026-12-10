@@ -28,10 +28,10 @@ internal sealed class StackLayout
     public int Left => _left;
 
     /// <summary>小見出し（12pt 太字）。</summary>
-    public Label AddSection(string text, int gapAfter = 8)
+    public Label AddSection(string text, int gapAfter = 8, int indent = 0)
     {
         var label = Theme.Label(text, 12f, FontStyle.Bold, Theme.Ink);
-        Place(label, gapAfter);
+        Place(label, gapAfter, indent);
         return label;
     }
 
@@ -44,10 +44,10 @@ internal sealed class StackLayout
     }
 
     /// <summary>補足（8.6pt・控えめ）。</summary>
-    public Label AddSmall(string text, int gapAfter = 6)
+    public Label AddSmall(string text, int gapAfter = 6, int indent = 0)
     {
         var label = Theme.Label(text, 8.6f, FontStyle.Regular, Theme.Muted);
-        Place(label, gapAfter);
+        Place(label, gapAfter, indent);
         return label;
     }
 
@@ -186,10 +186,10 @@ internal sealed class StackLayout
 
     public void Space(int pixels) => Y += Math.Max(0, pixels);
 
-    private void Place(Label label, int gapAfter)
+    private void Place(Label label, int gapAfter, int indent = 0)
     {
-        var height = Measure(label.Text, _width);
-        label.Bounds = new Rectangle(_left, Y, _width, height);
+        var height = Measure(label.Text, _width - indent);
+        label.Bounds = new Rectangle(_left + indent, Y, _width - indent, height);
         _host.Controls.Add(label);
         Y += height + gapAfter;
     }

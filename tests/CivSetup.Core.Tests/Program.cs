@@ -151,7 +151,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v0.1.0-pre", AppVersion.Display, "version display");
+            Equal("v0.1.1-pre", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -2426,80 +2426,25 @@ internal static class Program
             False(PlacementSession.ExFatInstallerPlaced, "flag cleared");
         });
 
-        Test("exFAT インストーラー入手元と AIO zip からの取り出し", () =>
+        Test("exFAT インストーラー入手元（手動選択のみ・自動ダウンロードなし）", () =>
         {
-            True(ExFatInstallerSource.DownloadUrl.Contains("gbatemp.net/attachments/"), "official attachment url");
             Equal(
                 "SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro",
-                ExFatInstallerSource.ZipEntryPath, "zip entry path");
+                ExFatInstallerSource.ZipEntryPath, "aio folder path");
+            Equal("https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/",
+                ExFatInstallerSource.ThreadUrl, "aio thread url");
             True(ExFatInstallerSource.SdLayout.Contains("prod.keys"), "layout prod.keys");
             True(ExFatInstallerSource.SdLayout.Contains("nx1_fw/"), "layout nx1_fw");
             True(ExFatInstallerSource.SdLayout.Contains("firmwares/NX2_23_0_1/"), "layout firmwares");
-
-            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(dir);
-            try
-            {
-                var zip = Path.Combine(dir, ExFatInstallerSource.AioZipName);
-                using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
-                {
-                    var entry = archive.CreateEntry(ExFatInstallerSource.ZipEntryPath);
-                    using var stream = entry.Open();
-                    var bytes = new byte[1024];
-                    Encoding.ASCII.GetBytes("NRO0").CopyTo(bytes, ExFatPlan.NroMagicOffset);
-                    stream.Write(bytes, 0, bytes.Length);
-                }
-
-                var dest = Path.Combine(dir, "cache", "nx2-exfat-installer.nro");
-                True(ExFatInstallerSource.TryExtractInstaller(zip, dest, out var error),
-                    "extract: " + error.Key);
-                True(ExFatPlan.ValidateInstaller(dest).Ok, "extracted nro valid");
-
-                var wrong = Path.Combine(dir, "wrong.zip");
-                using (var archive = ZipFile.Open(wrong, ZipArchiveMode.Create))
-                {
-                    var entry = archive.CreateEntry("README.txt");
-                    using var stream = entry.Open();
-                    stream.WriteByte(1);
-                }
-
-                False(ExFatInstallerSource.TryExtractInstaller(wrong, dest, out var wrongError),
-                    "wrong zip rejected");
-                Equal("exfat.fetch.entryMissing", wrongError.Key, "entry missing key");
-            }
-            finally
-            {
-                Directory.Delete(dir, recursive: true);
-            }
-        });
-
-        Test("exFAT インストーラーのキャッシュ再利用（ダウンロードしない）", () =>
-        {
-            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
-            try
-            {
-                var cached = ExFatInstallerFetcher.CachedInstallerPath(dir);
-                Directory.CreateDirectory(Path.GetDirectoryName(cached)!);
-                var bytes = new byte[1024];
-                Encoding.ASCII.GetBytes("NRO0").CopyTo(bytes, ExFatPlan.NroMagicOffset);
-                File.WriteAllBytes(cached, bytes);
-
-                True(ExFatInstallerFetcher.TryGetCached(out var path, dir), "cache hit");
-                Equal(cached, path, "cache path");
-                var result = ExFatInstallerFetcher.GetAsync(
-                    new HttpDownloader(), null, null, CancellationToken.None, dir)
-                    .GetAwaiter().GetResult();
-                True(result.Ok, "get ok");
-                True(result.FromCache, "from cache");
-                Equal(cached, result.Path, "result path");
-            }
-            finally
-            {
-                if (Directory.Exists(dir))
-                {
-                    Directory.Delete(dir, recursive: true);
-                }
-            }
+            // 案内文は「ダウンロード済み AIO フォルダ内のファイルをファイルとして選ぶ」こと。
+            True(Strings.Ja["sd.exfat.manualNote"].Contains("自動ダウンロードしません"), "ja manual only");
+            True(Strings.Ja["sd.exfat.manualNote"].Contains("ファイルとして選んで"), "ja pick as file");
+            True(Strings.En["sd.exfat.manualNote"].Contains("not auto-downloaded"), "en manual only");
+            True(Strings.En["sd.exfat.manualNote"].Contains("already-downloaded"), "en already downloaded");
+            True(Strings.Ja["sd.exfat.missing.continue"].Contains("kaiHEN の配置自体はこのまま続行"),
+                "ja missing continue kaihen");
+            True(Strings.En["sd.exfat.missing.continue"].Contains("Placing kaiHEN itself can continue"),
+                "en missing continue kaihen");
         });
 
         Test("文言: 経路・Failed 再試行・遅延・用語", () =>
@@ -2525,22 +2470,14 @@ internal static class Program
             True(Strings.Ja["s1.note1"].Contains("PC だけで完結するツールではありません"), "ja s1 not pc only");
             True(Strings.Ja["s1.note1"].Contains("16MB flash"), "ja s1 16mb");
             True(Strings.En["s1.note1"].Contains("not a PC-only tool"), "en s1 not pc only");
-            True(Strings.Ja["sd.exfat.autoNote"].Contains(Strings.Ja["exfat.source.linkText"]), "ja sd link text in note");
+            True(Strings.Ja["sd.exfat.manualNote"].Contains(Strings.Ja["exfat.source.linkText"]), "ja sd link text in note");
             True(Strings.Ja["exfat.source.note"].Contains(Strings.Ja["exfat.source.linkText"]), "ja s8 link text in note");
-            True(Strings.En["sd.exfat.autoNote"].Contains(Strings.En["exfat.source.linkText"]), "en sd link text in note");
+            True(Strings.En["sd.exfat.manualNote"].Contains(Strings.En["exfat.source.linkText"]), "en sd link text in note");
             True(Strings.En["exfat.source.note"].Contains(Strings.En["exfat.source.linkText"]), "en s8 link text in note");
             Equal("https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/",
                 ExFatInstallerSource.ThreadUrl, "aio thread url");
-            True(Strings.Ja["exfat.fetch.failed"].Contains("ログイン必須"), "ja fetch failed reason");
-            True(Strings.Ja["exfat.fetch.failed"].Contains("SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro"),
-                "ja fetch failed manual path");
-            True(Strings.Ja["sd.exfat.fetchFailed.continue"].Contains("kaiHEN の配置自体はこのまま続行"),
-                "ja fetch failed continue kaihen");
-            True(Strings.En["exfat.fetch.failed"].Contains("require login"), "en fetch failed reason");
             True(Strings.Ja["sd.exfat.selected"].StartsWith("✓"), "ja exfat selected check");
-            True(Strings.Ja["sd.exfat.cached"].StartsWith("✓"), "ja exfat cached check");
             True(Strings.En["sd.exfat.selected"].StartsWith("✓"), "en exfat selected check");
-            True(Strings.En["sd.exfat.cached"].StartsWith("✓"), "en exfat cached check");
         });
 
         Section("exFAT 付随ファイル（S5 配置）");
@@ -2769,7 +2706,7 @@ internal static class Program
             True(Strings.Ja["sd.exfat.selectedNotPlaced"].Contains("配置を再実行"), "ja selected not placed");
             True(Strings.Ja["sd.exfat.selectedNotPlaced"].Contains("選択しただけでは配置されません"),
                 "ja selection alone");
-            True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("手元のインストーラーを選ぶ"),
+            True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("「ファイルを選ぶ」でダウンロード済み AIO フォルダ内の nx2-exfat-installer.nro を選ぶ"),
                 "ja s8 manual pick step");
             True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("配置を再実行"), "ja s8 rerun step");
             True(Strings.Ja["exfat.route.sd.companionMissing"].Contains("5 SD準備"), "ja s8 companion back to s5");

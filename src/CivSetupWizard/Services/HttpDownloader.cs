@@ -22,7 +22,7 @@ public sealed class HttpDownloader
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         // User-Agent が無いと GitHub API が 403 を返す
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("CivSetupWizard-ESP32/v0.1.0-pre");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CivSetupWizard-ESP32/v0.1.1-pre");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

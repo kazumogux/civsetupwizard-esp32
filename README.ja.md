@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語 | [Español](README.es.md) | [中文](README.zh.md)
 
-**バージョン v0.1.0-pre**（プレリリース）
+**バージョン v0.1.1-pre**（プレリリース）
 
 CivSetupWizard - ESP32 は、Switch 2（FW 23.0.1）で Civ VII を使って kaiHEN を導入するための Windows 用セットアップウィザードです。ESP32-S3 ボードと microSD カードが必要です。PCだけで完結するツールではありません。
 
@@ -36,7 +36,7 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 - **海賊版・ゲームバックアップ・NAND ダンプ・チケット関連の機能はありません**（意図的に実装していません）。
 - ダウンロードしたファイルの中身は改変しません（固定バージョン＋SHA-256 ピンで検証します）。
 - 公式パッケージは zip 内 `SHA256SUMS` と照合し、不一致・欠落があれば書き込みません。ライセンス表記は `third_party/Civ-Autoloader/` に同梱しています。
-- S8（exFAT 有効化）のインストーラーは同梱・再配布しません。公式配布元（[AIO NX2 Local Updater v1.0.1](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/) の GBAtemp 添付）から自動ダウンロードして選択済みにできます（公式チェックサム未公表のため、添付 ID 固定の公式 URL＋zip 内パス＋NRO 形式で検証）。配布元がログイン必須・アクセス制限で自動取得を拒否する場合は、リンクから手動取得するか、手元の AIO フォルダ内の `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro` を選んでください。取得に失敗しても kaiHEN の配置自体は続行でき、インストーラーだけ後から手動配置できます。Nintendo ファームウェアと prod.keys は同梱・ダウンロード・復号しません。S8 の任意の構成チェックでは prod.keys の存在とサイズのみ確認します（S3 の鍵読み取りとは別です）。
+- S8（exFAT 有効化）のインストーラーは同梱・再配布しません。自動ダウンロードもしません。[AIO NX2 Local Updater v1.0.1](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/) の GBAtemp 添付を自分でダウンロード・展開し、そのフォルダ内の `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro` を「ファイルを選ぶ」でファイルとして選んでください。インストーラーが未選択でも kaiHEN の配置自体は続行でき、インストーラーだけ後から手動配置できます。Nintendo ファームウェアと prod.keys は同梱・ダウンロード・復号しません。S8 の任意の構成チェックでは prod.keys の存在とサイズのみ確認します（S3 の鍵読み取りとは別です）。
 - **実機確認済み（2026-12-09〜10、開発者の Switch 2 / 23.0.1）**: ESP32 書き込み、SD 配置（FAT32 フォーマット含む）、セーブ導入、kaiHEN 起動（FS レース 4 回失敗→本体再起動→5 回目成功）。Civ-Autoloader は beta 版で成功率は低めです。exFAT 有効化も実機で成功を確認済みです（下記）。
 
 ---
@@ -83,7 +83,7 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 
 **③ exFAT 有効化用（任意。「5 SD準備」で配置、「8 exFAT」で実行）**
 
-- AIO NX2 Local Updater v1.0.1 内の `nx2-exfat-installer.nro`（自動ダウンロードを試行可。拒否された場合は手動取得か手元の AIO フォルダから選択。同梱・再配布なし）
+- AIO NX2 Local Updater v1.0.1 内の `nx2-exfat-installer.nro`（自分で用意。ダウンロード済み AIO フォルダ内から「ファイルを選ぶ」で選択。同梱・再配布・自動ダウンロードなし）
 - prod.keys（自分で用意。①と同じもの）
 - Switch 1 ファームウェアダンプ `nx1_fw/`（自分で用意。同梱・自動ダウンロードなし）
 - Switch 2 ファームウェア 23.0.1 `firmwares/NX2_23_0_1/`（自分で用意。本体のバージョンとは別にファイルとして用意。同梱・自動ダウンロードなし）
@@ -94,8 +94,8 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 
 | 種類 | ファイル | サイズ | 必要なもの |
 | --- | --- | --- | --- |
-| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64.zip` | 約 0.3 MB | .NET 8 Desktop Runtime |
-| 自己完結版（self-contained） | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64-selfcontained.zip` | 約 59 MB | なし（ランタイム同梱） |
+| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-v0.1.1-pre-win-x64.zip` | 約 0.3 MB | .NET 8 Desktop Runtime |
+| 自己完結版（self-contained） | `CivSetupWizard-ESP32-v0.1.1-pre-win-x64-selfcontained.zip` | 約 59 MB | なし（ランタイム同梱） |
 
 どちらの zip にも `third_party/Civ-Autoloader/`（ライセンスと第三者表記）が入ります。
 ファームウェアと kaiHEN は入っていません。S3/S5 で固定バージョンを自動ダウンロードするか、手動で用意してください。
@@ -139,7 +139,7 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。9 �
    手元の `.nro` を選んで送る導線もあります。
 8. **exFAT（任意）** — SD カード経由では配置済み一覧（インストーラー＋付随ファイルの有無）と「配置後の本体側手順」だけを表示します。
    配置記録が無い場合は、S5 に戻って配置する具体的手順を案内します。配置記録は配置成功時のみ保存され、アプリを閉じても残ります（選択を変更すると取り消されます）。
-   FTP 経由では `nx2-exfat-installer.nro`（公式配布元から自動ダウンロードして選択済み。手元のファイル選択も可）と付随ファイルを検証（存在・サイズ・NRO マジック／件数・合計サイズ）して ounceshell FTP で `sdcard/switch/nx2-exfat-installer/` へ一緒に送ります。接続先 IP は S7 と共有の手入力です。
+   FTP 経由では `nx2-exfat-installer.nro`（ダウンロード済み AIO フォルダ内から「インストーラーを選ぶ」で選択）と付随ファイルを検証（存在・サイズ・NRO マジック／件数・合計サイズ）して ounceshell FTP で `sdcard/switch/nx2-exfat-installer/` へ一緒に送ります。接続先 IP は S7 と共有の手入力です。
    同意チェックなしでは送信できず、「この工程を飛ばす」導線もあります。完了表示は経路に応じて「**配置完了**」／「**送信完了（exFAT の適用は未検証）**」までで、成功は断定しません。
    配置後／送信後は機内モードにしてインストーラーを起動し、次の順番で選択します（2211-0525 等の注意付き）。
    ① Available actions で **[A] Install exFAT / Firmware from SD (100% offline)**（[X] LAN は選ばない）
@@ -408,7 +408,7 @@ src/CivSetupWizard/
       FtpClient.cs           PASV / TYPE I / LIST / STOR の最小実装
     ExFat/                exFAT 有効化の検証・構成チェック・送信可否（WinForms 非依存）
       ExFatPlan.cs           NRO マジック検証・フォルダ構成・CanSend / CanAdvance
-      ExFatInstallerSource.cs 入手元（AIO v1.0.1）・zip 内パス・SD 配置レイアウト・取り出し
+      ExFatInstallerSource.cs 入手元（AIO v1.0.1）・AIO フォルダ内パス・SD 配置レイアウト（手動選択のみ）
   Resources/Homebrew/    同梱カタログ（catalog.json、メタデータのみ）
   Services/               OS・ネットワーク操作
     HttpDownloader.cs     最新版解決・進捗付きダウンロード
@@ -416,7 +416,6 @@ src/CivSetupWizard/
     Esp32FirmwareInstaller.cs 使用範囲消去→複数イメージ＋鍵 blob 書き込み→MD5照合
     HomebrewResources.cs  同梱カタログの読み込み・hblist の取得
     HomebrewInstaller.cs  リリース解決→キャッシュへダウンロード→zip 展開→FTP 送信
-    ExFatInstallerFetcher.cs 公式添付からインストーラー取得→取り出し→キャッシュ
   UI/                     ウィザード UI（WinForms）
     Theme.cs              寸法（UiLayout）と配色（Theme）
     Chrome.cs             ステップチップ・言語切替

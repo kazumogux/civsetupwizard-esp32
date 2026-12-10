@@ -44,8 +44,6 @@ internal sealed class ExFatPage : WizardPage
     private Label? _statusLabel;
     private TextBox? _logBox;
     private CheckBox? _skipBox;
-    private Button? _autoButton;
-    private bool _autoFetchTried;
     private readonly ExFatCompanionPicker _companions = new();
     private PlacementRoute _builtRoute = PlacementSession.Route;
 
@@ -68,13 +66,8 @@ internal sealed class ExFatPage : WizardPage
             return;
         }
 
-        // キャッシュ済みインストーラーは選択済みにしておく。
-        if (_installerPath is null && ExFatInstallerFetcher.TryGetCached(out var cached))
-        {
-            _installerPath = cached;
-            _installerCheck = ExFatPlan.ValidateInstaller(cached);
-        }
-
+        // インストーラーは自動ダウンロードしない。ダウンロード済み AIO
+        // フォルダ内のファイルを「インストーラーを選ぶ」で選んでもらう。
         var current = ConsoleSession.Address;
         if (_builtTarget != current)
         {
@@ -91,13 +84,6 @@ internal sealed class ExFatPage : WizardPage
         // 配置記録・経路の最新状態で必ず作り直す
         // （S5 で配置したのに古い「配置記録がありません」が残らないように）。
         ApplyLanguage();
-
-        // FTP 経由ではインストーラーを自動ダウンロードして選択済みにする（初回のみ）。
-        if (!PlacementSession.IsSdRoute && !_autoFetchTried && _installerPath is null)
-        {
-            _autoFetchTried = true;
-            _ = FetchInstallerAsync();
-        }
     }
 
     protected override void BuildUi(StackLayout stack)
@@ -213,11 +199,7 @@ internal sealed class ExFatPage : WizardPage
         stack.AddSection(L.T("exfat.file.heading"), 6);
         stack.AddLinkedSmall(L.T("exfat.source.note"), L.T("exfat.source.linkText"), ExFatInstallerSource.ThreadUrl, 6);
         stack.AddNotice(ExFatInstallerSource.SdLayout, 8);
-        _autoButton = Theme.PrimaryButton(L.T("exfat.auto.button"));
-        _autoButton.Width = 320;
-        _autoButton.Click += (_, _) => _ = FetchInstallerAsync(forceRefresh: true);
-        stack.Add(_autoButton, 36, 6);
-        _pickButton = Theme.SecondaryButton(L.T("exfat.file.pick"));
+        _pickButton = Theme.PrimaryButton(L.T("exfat.file.pick"));
         _pickButton.Width = 232;
         _pickButton.Click += OnPickClicked;
         stack.Add(_pickButton, 32, 6);
@@ -296,59 +278,6 @@ internal sealed class ExFatPage : WizardPage
         stack.AddNotice(L.T("exfat.note.2211"), 12);
     }
 
-    /// <summary>公式配布元からインストーラーを取得して選択済みにする。</summary>
-    private async Task FetchInstallerAsync(bool forceRefresh = false)
-    {
-        if (_busy)
-        {
-            return;
-        }
-
-        _busy = true;
-        SyncControls();
-        RaiseStateChanged();
-        try
-        {
-            var result = await ExFatInstallerFetcher.GetAsync(
-                new HttpDownloader(),
-                (received, total) => Post(() =>
-                {
-                    _progressValue = total > 0
-                        ? (int)Math.Clamp(received * 100 / total, 0, 100)
-                        : 0;
-                    SyncControls();
-                }),
-                message => Post(() => SetStatus(message, Theme.Muted)),
-                CancellationToken.None,
-                forceRefresh: forceRefresh);
-            if (result.Ok && result.Path is not null)
-            {
-                _installerPath = result.Path;
-                _installerCheck = ExFatPlan.ValidateInstaller(result.Path);
-                SetStatus(
-                    Msg.Of(result.FromCache ? "exfat.fetch.cacheHit" : "exfat.fetch.done",
-                        ExFatInstallerSource.ZipEntryPath),
-                    Theme.Accent);
-                AppendLog(FileStatusText());
-            }
-            else
-            {
-                SetStatus(result.Error ?? Msg.Of("exfat.fetch.failed", "-"), Theme.Danger);
-            }
-        }
-        catch (Exception ex)
-        {
-            SetStatus(Msg.Of("exfat.fetch.failed", ex.GetType().Name), Theme.Danger);
-        }
-        finally
-        {
-            _busy = false;
-            _progressValue = 0;
-            Post(ApplyLanguage);
-            RaiseStateChanged();
-        }
-    }
-
     private static void AddFieldLabel(StackLayout stack, string text, int left, int top, int width)
     {
         var label = Theme.Label(text, 8.6f, FontStyle.Regular, Theme.Muted);
@@ -411,11 +340,6 @@ internal sealed class ExFatPage : WizardPage
         if (_pickButton is not null)
         {
             _pickButton.Enabled = !_busy;
-        }
-
-        if (_autoButton is not null)
-        {
-            _autoButton.Enabled = !_busy;
         }
 
 

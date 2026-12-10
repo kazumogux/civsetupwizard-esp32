@@ -18,6 +18,7 @@ internal abstract class WizardPage : UserControl
     protected readonly Panel Body;
 
     private int? _scrollYOnRebuild;
+    private int _bodyTop;
 
     protected WizardPage()
     {
@@ -96,14 +97,36 @@ internal abstract class WizardPage : UserControl
         var descHeight = StackLayout.Measure(_descLabel.Text, UiLayout.InnerWidth);
         _descLabel.Bounds = new Rectangle(UiLayout.CardPadding, 62, UiLayout.InnerWidth, descHeight);
 
-        var bodyTop = _descLabel.Bounds.Bottom + 16;
-        Body.Bounds = new Rectangle(
-            UiLayout.CardPadding,
-            bodyTop,
-            UiLayout.InnerWidth,
-            Math.Max(60, UiLayout.CardHeight - bodyTop - 22));
+        _bodyTop = _descLabel.Bounds.Bottom + 16;
+        LayoutCard();
 
         Rebuild();
+    }
+
+    /// <summary>
+    /// カードをページの実サイズに合わせる。ウィンドウを小さくしても
+    /// カード下部がフッタ（戻る/次へ）に重ならず、本文だけがスクロールする。
+    /// </summary>
+    private void LayoutCard()
+    {
+        var cardWidth = Math.Min(UiLayout.ContentWidth, Math.Max(320, Width - 16));
+        var cardHeight = Height > 0 ? Height : UiLayout.CardHeight;
+        _card.Bounds = new Rectangle(
+            Math.Max(0, (Width - cardWidth) / 2), 0, cardWidth, cardHeight);
+        if (_bodyTop > 0)
+        {
+            Body.Bounds = new Rectangle(
+                UiLayout.CardPadding,
+                _bodyTop,
+                UiLayout.InnerWidth,
+                Math.Max(60, cardHeight - _bodyTop - 22));
+        }
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        LayoutCard();
     }
 
     private void Rebuild()

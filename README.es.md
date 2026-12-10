@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | Español | [中文](README.zh.md)
 
-**Versión v0.1.0-pre** (prelanzamiento)
+**Versión v0.1.1-pre** (prelanzamiento)
 
 CivSetupWizard - ESP32 es un asistente de configuración para Windows para
 instalar kaiHEN en una Switch 2 (FW 23.0.1) usando Civ VII. Se necesitan una
@@ -52,15 +52,12 @@ los modelos exclusivos de Japón no importan), instalación de software casero
   **guardados en texto plano en el ESP32**. Borra la placa por completo antes
   de regalarla.
 - Sin funciones de piratería, copias de juegos, volcado de NAND ni tickets.
-- El instalador de exFAT no viene incluido ni se redistribuye. El asistente
-  puede descargarlo automáticamente del adjunto oficial de
+- El instalador de exFAT no viene incluido, no se redistribuye ni se descarga
+  automáticamente. Descarga tú mismo el adjunto de
   [AIO NX2 Local Updater v1.0.1](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/)
-  en GBAtemp y dejarlo seleccionado (no hay suma de verificación oficial, así
-  que se verifican la URL fija del adjunto, la ruta dentro del zip y el
-  formato NRO). Si la descarga es rechazada (inicio de sesión/protección
-  antibots), descárgalo manualmente desde el enlace o elige
-  `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro` de tu propia
-  carpeta AIO. El firmware de Nintendo y prod.keys nunca se incluyen,
+  en GBAtemp, extráelo y elige
+  `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro` como archivo
+  desde esa carpeta en el asistente. El firmware de Nintendo y prod.keys nunca se incluyen,
   descargan ni descifran con esta herramienta.
 - **Verificado en hardware real (2026-12-09/10, Switch 2 / 23.0.1 del
   desarrollador):** grabación del ESP32, preparación de la SD (incluido el
@@ -91,7 +88,7 @@ firmware de Switch 1/2 nunca se incluyen ni se descargan automáticamente.
 **3. Activación de exFAT (opcional; se coloca en el paso 5 y se ejecuta en el 8)**
 
 - `nx2-exfat-installer.nro` de AIO NX2 Local Updater v1.0.1
-  (se intenta la descarga automática; si no, manual; nunca incluido/redistribuido)
+  (lo aportas tú desde tu carpeta AIO descargada; nunca incluido/redistribuido/descargado automáticamente)
 - prod.keys (tuyo, el mismo de arriba)
 - Volcado del firmware de Switch 1 `nx1_fw/` (tuyo; no incluido ni descargado)
 - Firmware 23.0.1 de Switch 2 `firmwares/NX2_23_0_1/` (tuyo, como archivos;
@@ -100,8 +97,8 @@ firmware de Switch 1/2 nunca se incluyen ni se descargan automáticamente.
 
 | Descarga | Archivo | Necesita |
 | --- | --- | --- |
-| Ligera | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64.zip` (~0,3 MB) | .NET 8 Desktop Runtime |
-| Autónoma | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64-selfcontained.zip` (~59 MB) | nada |
+| Ligera | `CivSetupWizard-ESP32-v0.1.1-pre-win-x64.zip` (~0,3 MB) | .NET 8 Desktop Runtime |
+| Autónoma | `CivSetupWizard-ESP32-v0.1.1-pre-win-x64-selfcontained.zip` (~59 MB) | nada |
 
 Ambos zip incluyen `third_party/Civ-Autoloader/` (licencias y avisos de
 terceros). Ninguno contiene firmware ni kaiHEN.

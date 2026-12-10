@@ -56,15 +56,15 @@ internal sealed class AutoloaderPage : WizardPage
             if (step == 6)
             {
                 // Failed 画面の再試行説明はステップ6直下に置く。
-                stack.AddSection(L.T("s6.race.title"), 4);
-                stack.AddSmall(L.T("s6.race.body"), 12);
+                stack.AddSection(L.T("s6.race.title"), 4, indent: 36);
+                stack.AddSmall(L.T("s6.race.body"), 12, indent: 36);
             }
 
             if (step == 3)
             {
                 // ゲーム起動時点で読めるよう、遅さの説明はステップ3直下に置く。
-                stack.AddSection(L.T("s6.slow.title"), 4);
-                stack.AddSmall(L.T("s6.slow.body"), 12);
+                stack.AddSection(L.T("s6.slow.title"), 4, indent: 36);
+                stack.AddSmall(L.T("s6.slow.body"), 12, indent: 36);
             }
 
             AddCheck(stack, step - 1, $"s6.step{step}.check");

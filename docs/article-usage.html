@@ -1,7 +1,7 @@
-<!-- CivSetupWizard - ESP32 v0.1.0-pre 使い方記事 / WordPress の「カスタム HTML」ブロックにそのまま貼れます -->
+<!-- CivSetupWizard - ESP32 v0.1.1-pre 使い方記事 / WordPress の「カスタム HTML」ブロックにそのまま貼れます -->
 <!-- 画像は step-1.png 〜 step-9.png を同じ名前でメディアに上げると、そのまま表示されます（src はアップロード後に WordPress 側で置き換わります） -->
 
-<p>CivSetupWizard - ESP32（v0.1.0-pre）は、Nintendo Switch 2（本体バージョン 23.0.1）に自作ソフトを動かす環境「kaiHEN」を入れるまでの手順を、1つのウィンドウにまとめた Windows 用の補助ツールです。</p>
+<p>CivSetupWizard - ESP32（v0.1.1-pre）は、Nintendo Switch 2（本体バージョン 23.0.1）に自作ソフトを動かす環境「kaiHEN」を入れるまでの手順を、1つのウィンドウにまとめた Windows 用の補助ツールです。</p>
 
 <blockquote>
 <p><strong>ESP32-S3（16MB flash）ボードが必要です。PC だけで完結するツールではありません。</strong>ESP32 がゲームのワイヤレスロビーに参加してオートローダーセーブを入れます。</p>
@@ -55,7 +55,7 @@
 <table>
 <thead><tr><th>用意するもの</th><th>補足</th></tr></thead>
 <tbody>
-<tr><td>AIO NX2 Local Updater v1.0.1 内の nx2-exfat-installer.nro</td><td>自動ダウンロードを試行可。配布元に拒否された場合は手動取得するか、手元の AIO フォルダ内の SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro を選んでください。同梱・再配布はしません</td></tr>
+<tr><td>AIO NX2 Local Updater v1.0.1 内の nx2-exfat-installer.nro</td><td>自分で用意。ダウンロード済み AIO フォルダ内の SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro を「ファイルを選ぶ」でファイルとして選んでください。同梱・再配布・自動ダウンロードはしません</td></tr>
 <tr><td>自分の prod.keys</td><td>自分で用意。①と同じものを使います</td></tr>
 <tr><td>Switch 1 ファームウェアダンプ（nx1_fw/）</td><td>自分で用意（自分の Switch 1 からダンプ）。同梱・自動ダウンロードはしません</td></tr>
 <tr><td>Switch 2 ファームウェア 23.0.1（firmwares/NX2_23_0_1/）</td><td>自分で用意。本体のバージョンとは別に、ファイルとして用意します。同梱・自動ダウンロードはしません</td></tr>
@@ -153,7 +153,7 @@
 <p>microSD Express（exFAT）を使えるようにする任意の工程です。不要なら「この工程を飛ばす」にチェックを入れて先へ進んでください。</p>
 
 <ol>
-<li><code>nx2-exfat-installer.nro</code> は公式配布元（<a href="https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/">AIO NX2 Local Updater v1.0.1</a> の GBAtemp 添付、<code>SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro</code>）から自動ダウンロードして選択済みになります。手元のファイルを選ぶこともできます。ツールが存在・サイズ・NRO 形式（マジック）を確認します。SD カード経由では STEP 5 で <code>/switch/nx2-exfat-installer/</code> へ配置済みなので、この画面は案内だけを表示します。付随ファイル（<code>prod.keys</code> / <code>nx1_fw/</code> / <code>firmwares/NX2_23_0_1/</code>）も STEP 5 で選んで一緒に配置します（不足のままインストーラーだけ配置することもできますが、そのままでは実行できません）。手動選択しただけでは配置されません。選択済み・未配置の場合は STEP 5 で配置の再実行を促す表示が出ます。</li>
+<li><code>nx2-exfat-installer.nro</code> は公式配布元（<a href="https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/">AIO NX2 Local Updater v1.0.1</a> の GBAtemp 添付、<code>SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro</code>）を自分でダウンロード・展開し、そのフォルダ内のファイルを「インストーラーを選ぶ」で選んでください。自動ダウンロードはしません。ツールが存在・サイズ・NRO 形式（マジック）を確認します。SD カード経由では STEP 5 で <code>/switch/nx2-exfat-installer/</code> へ配置済みなので、この画面は案内だけを表示します。付随ファイル（<code>prod.keys</code> / <code>nx1_fw/</code> / <code>firmwares/NX2_23_0_1/</code>）も STEP 5 で選んで一緒に配置します（不足のままインストーラーだけ配置することもできますが、そのままでは実行できません）。手動選択しただけでは配置されません。選択済み・未配置の場合は STEP 5 で配置の再実行を促す表示が出ます。</li>
 <li>付随ファイルのチェックは存在・ファイル数・合計サイズ（NX2 は .nca 数）だけです。鍵の中身は読みません。<code>prod.keys</code> は SD カード上に平文で置かれるため、有効化完了後に削除してください。</li>
 <li>FTP 経由では、この画面で付随ファイルも選んで、同意にチェックを入れて「インストーラーを送信」を押すと、ounceshell の FTP で <code>sdcard/switch/nx2-exfat-installer/</code> へ一緒に送ります。表示は「送信完了（exFAT の適用は未検証）」までです。</li>
 <li>配置後／送信後は<strong>ネットワークを切断して機内モード</strong>にし、本体側でインストーラーを起動します。選択肢は次の順番で出ます。① Available actions で <strong>[A] Install exFAT / Firmware from SD (100% offline)</strong> を押す（[X] LAN は選ばない）。②「Transfer OK! Apply now via the official updater?」で <strong>[A] Confirm</strong> を押す（[B] Cancel は選ばない）。③「SUCCESS! BootImagePackageExFat flashed... Reboot Switch 2 to enable exFAT!」が出たら <strong>[+] Exit</strong> で終了して本体を再起動する。メニューに戻ってもう一度 [A] を押さないでください（赤字の Receive failed が出て混乱します）。</li>
