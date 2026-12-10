@@ -1,0 +1,13 @@
+bin/
+obj/
+*.user
+dist/
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
+
+# Never commit user keys, console firmware dumps, or installer binaries.
+prod.keys
+nx1_fw/
+firmwares/
+*.nca
+nx2-exfat-installer.nro

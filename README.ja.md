@@ -1,0 +1,473 @@
+# CivSetupWizard - ESP32
+
+[English](README.md) | 日本語 | [Español](README.es.md) | [中文](README.zh.md)
+
+**バージョン v0.1.0-pre**（プレリリース）
+
+CivSetupWizard - ESP32 は、Switch 2（FW 23.0.1）で Civ VII を使って kaiHEN を導入するための Windows 用セットアップウィザードです。ESP32-S3 ボードと microSD カードが必要です。PCだけで完結するツールではありません。
+
+> ESP32 が Civ VII のワイヤレスロビーに参加してオートローダーセーブを入れます。
+ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から本体設定、SD カード準備、
+オートローダーセーブの導入（ESP32 が Civ VII のワイヤレスロビーに参加する方式）、ソフト（.nro）の導入、そして任意の exFAT 有効化（nx2-exfat-installer.nro の配置/送信と本体側手順の案内）までを画面の案内で進められます。
+
+- 対応 OS: Windows 10 / 11（64bit）
+- 表示言語: **日本語 / English / Español / 中文**（OS の表示言語に自動で合わせ、画面から切り替え可能）
+
+---
+
+## ⚠️ 必ずお読みください
+
+- 本ツールは **Nintendo Switch 2 本体バージョン 23.0.1 専用** です。他のバージョンでは動作しません。
+- 本体の改造やソフトの導入は、任天堂の利用規約に違反する可能性があります。**本体やアカウントが BAN（利用停止）されるリスク**があります。
+- 作業中も作業後も、**Switch をインターネットに接続しないでください**（eショップ、オンラインプレイ、本体更新を含む）。
+- **すべて自己責任**で行ってください。失敗による本体の故障やデータ消失について、本ツールは責任を負いません。
+- 本ツールは **exploit や payload を自作しません**。書き込むのは、公式リリースから固定バージョン（v1.6.1-beta）を自動ダウンロードし、SHA-256 ピンと zip 内 `SHA256SUMS` で検証した
+  `SeanHeuc/Civ-Autoloader` の ESP32 パッケージです（手動選択も可）。
+  ファームウェアは本ツールに同梱しません（ESP32 LDN 転送部は GPL-3.0-only/AGPL-3.0 のため）。
+  キーボード入力は無いので、JIS/US 配列や日本国内限定モデルかどうかは関係ありません。
+- S6 は **本体のセーブを上書きします**。自動バックアップはありません。進行データの無い別ユーザーでの導入を推奨します。
+  セーブを削除すれば通常の状態に戻り、何度でも再導入できます。
+- **kaiHEN 本体は同梱しませんが、自動ダウンロードと SD 配置に対応します（1.8.0 で方針変更）。**
+  SeanHeuc/kaihen fork 20261208.1 に固定し（latest 追従はしません）、SHA-256 ピンで検証してから
+  リムーバブルドライブへ配置します。既存の `kaihen/` はタイムスタンプ付きで退避し、
+  システム/ネットワークドライブには書きません（固定ドライブは明示表示時のみ配置可、フォーマットはリムーバブルのみ）。SD の FAT32 フォーマットは S5 で明示確認付きで実行できます（下記警告）。
+- **prod.keys はユーザー自身のものを使います。** LDN 参加に必要な 4 鍵だけを読み、ESP32 の keys パーティションへ書きます。
+  鍵の値は画面・ログ・ファイルに出しませんが、**ESP32 内には平文で保存されます**。ボードを他人に渡す場合はフル消去してください。
+- **海賊版・ゲームバックアップ・NAND ダンプ・チケット関連の機能はありません**（意図的に実装していません）。
+- ダウンロードしたファイルの中身は改変しません（固定バージョン＋SHA-256 ピンで検証します）。
+- 公式パッケージは zip 内 `SHA256SUMS` と照合し、不一致・欠落があれば書き込みません。ライセンス表記は `third_party/Civ-Autoloader/` に同梱しています。
+- S8（exFAT 有効化）のインストーラーは同梱・再配布しません。公式配布元（[AIO NX2 Local Updater v1.0.1](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/) の GBAtemp 添付）から自動ダウンロードして選択済みにできます（公式チェックサム未公表のため、添付 ID 固定の公式 URL＋zip 内パス＋NRO 形式で検証）。配布元がログイン必須・アクセス制限で自動取得を拒否する場合は、リンクから手動取得するか、手元の AIO フォルダ内の `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro` を選んでください。取得に失敗しても kaiHEN の配置自体は続行でき、インストーラーだけ後から手動配置できます。Nintendo ファームウェアと prod.keys は同梱・ダウンロード・復号しません。S8 の任意の構成チェックでは prod.keys の存在とサイズのみ確認します（S3 の鍵読み取りとは別です）。
+- **実機確認済み（2026-12-09〜10、開発者の Switch 2 / 23.0.1）**: ESP32 書き込み、SD 配置（FAT32 フォーマット含む）、セーブ導入、kaiHEN 起動（FS レース 4 回失敗→本体再起動→5 回目成功）。Civ-Autoloader は beta 版で成功率は低めです。exFAT 有効化も実機で成功を確認済みです（下記）。
+
+---
+
+## 何を自動化して、何を自動化しないか
+
+| 工程 | このツール | 理由 |
+| --- | --- | --- |
+| COM ポート列挙・チップ判定（ESP32-S3 / flash 16MB）・書き込み | **自動**（公式パッケージを SHA256SUMS 検証し、使用範囲の消去＋複数イメージ＋鍵 blob を書き込み、MD5 照合） | 手作業で間違えやすい部分 |
+| 本体設定（90DNS・自動更新・エラー送信） | 手順を表示（値はコピー可） | 本体側の設定は画面を見ながら行う必要がある |
+| SD カード準備（kaiHEN ファイル配置） | **自動**（固定版をダウンロードし、リムーバブルドライブへ配置・検証。S2.nro も任意） | 同梱はしない。システム/ネットワークはブロック、既存 kaihen/ は退避 |
+| オートローダーの導入 | ESP32 が実行（S6 は手順案内＋自己申告チェック） | ロビー参加とセーブ送信は ESP32 側の仕事で、PC から進捗は見えない |
+| ソフト（.nro）の導入 | **自動**（配置方法を選択可: SD カード経由は S5 で kaiHEN と一緒に /switch/ へ配置、FTP 経由は S7 で送信） | 配布元の GitHub リリースをそのまま使うだけ。バイナリは同梱しない。取得物はキャッシュして再利用 |
+| exFAT 有効化（任意） | **自動**（インストーラーを公式配布元から自動ダウンロードして選択済みにし、SD 経由は S5 で配置、FTP 経由は S8 で送信） | 同梱・再配布はしない。公式チェックサム未公表のため添付 ID 固定 URL＋zip 内パス＋NRO 検証。本体側実行は案内のみで、適用成功は断定しない |
+
+---
+
+## 動作環境
+
+| 項目 | 内容 |
+| --- | --- |
+| OS | Windows 10 / 11（64bit） |
+| ランタイム | .NET 8 **Desktop** Runtime（軽量版を使う場合） |
+| ネット接続 | 任意（公式パッケージと kaiHEN の取得、S7 の .nro 取得には必要） |
+| その他 | 下記「準備するもの（用途別）」を参照 |
+
+### 準備するもの（用途別）
+
+「自動ダウンロード可」以外は自分で用意してください。prod.keys と Switch 1/2 のファームウェア類は同梱・自動ダウンロードしません。
+
+**① ESP32 書き込み用（「3 書き込み」）**
+
+- Windows PC（自分で用意）
+- ESP32-S3 **N16R8** ボード（16MB flash / 8MB OPI PSRAM、USB と USB-UART の 2 口、自分で用意）とデータ転送対応 USB ケーブル
+- prod.keys（自分で用意）: 自分の Switch 1 からダンプしたもの。③ exFAT 有効化でも同じものを使います
+- 公式 Civ-Autoloader ESP32 パッケージ zip（自動ダウンロード可。手動選択も可）
+
+**② SD / kaiHEN 導入用（「5 SD準備」「6 導入」）**
+
+- Switch 2 本体（本体バージョン 23.0.1、自分で用意）
+- Civ VII カートリッジ（初代 Switch 版・物理 1.0.0、自分で用意）
+- microSD カード（自分で用意。exFAT 未有効化なら FAT32 の通常 microSD）
+- kaiHEN（自動ダウンロード可。「5 SD準備」で SD へ配置）
+
+**③ exFAT 有効化用（任意。「5 SD準備」で配置、「8 exFAT」で実行）**
+
+- AIO NX2 Local Updater v1.0.1 内の `nx2-exfat-installer.nro`（自動ダウンロードを試行可。拒否された場合は手動取得か手元の AIO フォルダから選択。同梱・再配布なし）
+- prod.keys（自分で用意。①と同じもの）
+- Switch 1 ファームウェアダンプ `nx1_fw/`（自分で用意。同梱・自動ダウンロードなし）
+- Switch 2 ファームウェア 23.0.1 `firmwares/NX2_23_0_1/`（自分で用意。本体のバージョンとは別にファイルとして用意。同梱・自動ダウンロードなし）
+- microSD Express カード（自分で用意）
+| シリアルドライバ | COM 側の USB-UART チップ（CH343 など）のドライバーが必要な場合があります |
+
+配布 zip は 2 種類あります。
+
+| 種類 | ファイル | サイズ | 必要なもの |
+| --- | --- | --- | --- |
+| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64.zip` | 約 0.3 MB | .NET 8 Desktop Runtime |
+| 自己完結版（self-contained） | `CivSetupWizard-ESP32-v0.1.0-pre-win-x64-selfcontained.zip` | 約 59 MB | なし（ランタイム同梱） |
+
+どちらの zip にも `third_party/Civ-Autoloader/`（ライセンスと第三者表記）が入ります。
+ファームウェアと kaiHEN は入っていません。S3/S5 で固定バージョンを自動ダウンロードするか、手動で用意してください。
+
+ランタイムが入っていない PC では、軽量版の起動時に案内ダイアログが出ます。
+`https://dotnet.microsoft.com/download/dotnet/8.0` の「.NET Desktop Runtime 8.x」を導入するか、自己完結版を使ってください。
+
+---
+
+## 使い方
+
+zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。9 ステップのウィザードが開きます。
+
+1. **注意事項** — 先にツールの説明、後に BAN リスク・オンライン接続禁止・自己責任・23.0.1 限定の警告を確認し、同意にチェックを入れると先へ進めます。
+2. **準備** — 必要なものを用途別（①ESP32書き込み用 ②SD/kaiHEN導入用 ③exFAT有効化用・任意）に表示します。自動ダウンロード可／自分で用意するものの区別と、本体バージョンの確認方法もここにあります。
+3. **書き込み** — COM ポート、公式パッケージ（zip または展開フォルダ）、prod.keys を選びます。
+   パッケージは SHA256SUMS、prod.keys は必要な鍵 4 つの有無を検証します（鍵の値は表示しません）。
+   書き込み準備チェックリストで不足項目が分かります。「書き込みを開始」は不足があると
+   不足項目を列挙して警告し、開始しません。全部そろえばボード全体を消去し、イメージと鍵 blob を書いて MD5 照合します。
+   書き込みモードに入れるときは **BOOT を押したまま RST → BOOT を離す**。ログは「詳細を表示」で開けます。
+   既に書き込み済みの ESP32 がある場合は「書き込み済みのためスキップする」で先へ進めます（未書き込みのボードでは導入できません）。
+4. **本体設定** — 自動更新 OFF、エラー情報送信 OFF の手順と、Switch2 本体に Wi-Fi 接続設定がある場合のみ必要な 90DNS の設定値（コピーボタン付き）。DNS は接続ごとに設定するもので、Wi-Fi の接続設定が 1 つもなければ不要。ESP32 の N-Hole（オフライン用アクセスポイント）の説明もここにあります。
+5. **SD 準備** — kaiHEN を自動ダウンロードして SD へ配置します。必要なら FAT32 フォーマットもできます（全データ消去・明示確認付き）。
+   ここでソフトと exFAT インストーラーの配置方法を選びます（選択は設定に保存）。
+   **SD カード経由**（既定・おすすめ）では、選んだソフトと exFAT インストーラー（公式配布元から自動ダウンロードして選択済み）、
+   付随ファイル（`prod.keys` / `nx1_fw/` / `firmwares/NX2_23_0_1/`、この画面で選択。パスは設定に記憶）も
+   kaiHEN と一緒に配置します。付随ファイルが不足したままインストーラーだけ配置することもできますが、不足が明示され、そのままでは実行できません。
+   インストーラーを手動選択しただけでは配置されません。選択済み・未配置の場合は再実行を促す表示が出ます。
+   **FTP 経由**では S7 / S8 で送信します（本体と PC の両方を N-Hole に接続するか、家の LAN＋90DNS が前提）。
+6. **オートローダー** — 手順形式の案内です。kaiHEN 配置済み SD を Switch2 本体へ入れます（通常の microSD では「microSD Express 以外は使えません」という警告が出ますが故障ではなく、HOME ボタンで閉じてください。本体でフォーマットすると kaiHEN が消えます。microSD Express では警告は出ません）。本体はインターネットに接続せず（Wi-Fi の電波はオンのまま、家の Wi-Fi には接続しない）Civ VII で「マルチプレイヤー」→「ワイヤレス」→「マルチプレイヤーゲームを作成」→「＋ ロビーをホストする」でロビーを開きます。オフラインでは Civ VII 自体の動作が凄く遅くなりますが正常です（インターネットには接続せず、そのまま進めてください）。BOOT を押す前にスマホや PC の Wi-Fi 一覧で「N-Hole」が出ているか確認し（出ていなければ USB 挿し直し／RST）、ESP32 の BOOT を 1 回押します。
+   本体に `Install finished` が出たら Civ VII を完全終了し、再起動して「ゲームをロード」で kaiHEN 起動を確認します。「ゲームをロード」後の赤い Failed 画面（STATE IS SAFE TO RESTART）は故障ではなく、Civ VII を完全終了→再起動→「ゲームをロード」の繰り返しで通ります（数回かかることがあり、本体再起動も有効）。
+   導入はローカル無線でインターネット不要です。Wi-Fi/DNS の前提と、失敗時（セーブ削除で再試行可）の対処も画面に書いてあります。
+   確認チェックは各ステップの直下にあり、自己申告です。全ステップにチェックするか、「この工程を飛ばす」を選ぶと次へ進めます。
+   「Install finished」後の ESP32 の扱いは配置方法で変わります（SD 経由は USB を抜いて可、FTP 経由で N-Hole を使う間は電源を入れたまま）。
+7. **アプリ** — SD カード経由では配置済み案内だけを表示します（hbmenu から実行）。
+   FTP 経由ではソフトの一覧（名前つきのカード）から入れたいものを選び、「入れる」を押すだけです。
+   画面を開くと一覧を自動で 1 回更新します（一覧取得は PC のネット接続のみで、Switch の IP は不要）。
+   接続先の Switch IP は手入力します（ounceshell / hbmenu の画面で確認）。
+   配布元の最新リリースから `.nro` を取得してキャッシュし、ounceshell の内蔵 FTP で `sdcard/switch` へ送ります。
+   カテゴリ絞り込み・名前検索、「リストを更新」（hblist の表を取り込み）、
+   手元の `.nro` を選んで送る導線もあります。
+8. **exFAT（任意）** — SD カード経由では配置済み一覧（インストーラー＋付随ファイルの有無）と「配置後の本体側手順」だけを表示します。
+   配置記録が無い場合は、S5 に戻って配置する具体的手順を案内します。配置記録は配置成功時のみ保存され、アプリを閉じても残ります（選択を変更すると取り消されます）。
+   FTP 経由では `nx2-exfat-installer.nro`（公式配布元から自動ダウンロードして選択済み。手元のファイル選択も可）と付随ファイルを検証（存在・サイズ・NRO マジック／件数・合計サイズ）して ounceshell FTP で `sdcard/switch/nx2-exfat-installer/` へ一緒に送ります。接続先 IP は S7 と共有の手入力です。
+   同意チェックなしでは送信できず、「この工程を飛ばす」導線もあります。完了表示は経路に応じて「**配置完了**」／「**送信完了（exFAT の適用は未検証）**」までで、成功は断定しません。
+   配置後／送信後は機内モードにしてインストーラーを起動し、次の順番で選択します（2211-0525 等の注意付き）。
+   ① Available actions で **[A] Install exFAT / Firmware from SD (100% offline)**（[X] LAN は選ばない）
+   ②「Transfer OK! Apply now via the official updater?」で **[A] Confirm**（[B] Cancel は選ばない）
+   ③「SUCCESS! BootImagePackageExFat flashed... Reboot Switch 2 to enable exFAT!」が出たら **[+] Exit** して本体再起動。
+   メニューに戻ってもう一度 [A] を押さないでください（赤字の Receive failed が出て混乱します）。
+   再起動後にオフラインで microSD Express の認識を確認します。
+9. **完了** — 以後の起動方法（Civ VII で Load Game → kaiHEN → R 押しで hbmenu。戻すときはセーブ削除）。
+
+### 表示言語
+
+- 起動時に OS の表示言語を判定し、日本語・スペイン語・中国語ならその言語、それ以外は英語で表示します。
+  Windows では `GetUserDefaultUILanguage` のプライマリ言語 ID（日本語 0x11 / スペイン語 0x0A / 中国語 0x04）で判定し、
+  取得できない場合は `CultureInfo.InstalledUICulture` にフォールバックします。
+- 右上の「日本語 / English / Español / 中文」でいつでも切り替えられます（全ページ・ボタン・ヒント・ダイアログ・ログに即時反映）。
+- 選んだ言語は `%APPDATA%\CivSetupWizard\settings.json` に保存され、次回起動時はこれが優先されます。
+
+### 保存先
+
+- `%APPDATA%\CivSetupWizard\settings.json` — 表示言語、prod.keys のパス（鍵の中身は保存しません）、ソフト/インストーラーの配置方法
+- `%APPDATA%\CivSetupWizard\cache\` — ダウンロード済みデータ（公式パッケージ、kaiHEN、S2.nro、ソフト、exFAT インストーラー）
+
+保存先は `%APPDATA%\CivSetupWizard\` 配下に統一しています（nx2-esp32-updater と同じ Roaming 方式）。
+旧 `%LOCALAPPDATA%\CivSetupWizard\` 側の設定・キャッシュがあれば、読み込み時に移行して再利用します。
+
+削除しても本体側の設定や書き込み済みボードには影響しません。
+
+### 公式パッケージと鍵 blob（S3）について
+
+書き込むのは公式 `Civ-Autoloader-esp32-1.6.1-beta.zip` です。S3 の自動ダウンロード
+（固定 URL＋SHA-256 ピン `73a52c68…`、キャッシュは `%APPDATA%\CivSetupWizard\cache`）か、
+手動で用意した zip / 展開フォルダの選択が使えます。同梱はしません。
+
+- 検証: zip 内 `SHA256SUMS` と必須 5 イメージ
+  （`bootloader.bin` / `partition-table.bin` / `Civ-Autoloader-esp32.bin` /
+  `blob_tpl.bin` / `blob_apply.bin`）の SHA-256 照合、サイズ上限、
+  パストラバーサル・重複エントリの拒否。展開はメモリ上のみです。
+- 配置: `0x0` / `0x8000` / `0x10000` / `0x110000` / `0x290000`、鍵 blob は `0x510000`
+  （上流 `flash_prebuilt.py` と同一）。
+- 消去: パーティション表の使用範囲内（イメージ間ギャップ含む）を全て消去・上書きしてから書きます。パーティション表より後ろの未使用末尾は参照されないため触りません（上流のフル消去との差異）。
+- 鍵 blob: 自分の prod.keys から `aes_kek_generation_source` /
+  `aes_key_generation_source` / `master_key_00` / `master_key_12` の 4 鍵だけを読み、
+  `CIVK` ヘッダー + CRC32 の 76 バイト blob をメモリ上で生成します。
+  鍵の値は画面・ログ・ファイルに出さず、書き込み後にゼロ化します。
+  ただし ESP32 の keys パーティション内には平文で保存されます。
+- 出典: `SeanHeuc/Civ-Autoloader` v1.6.1-beta で確認。
+  https://github.com/SeanHeuc/Civ-Autoloader/releases/tag/v1.6.1-beta
+- ライセンス: 本体 MIT、ESP32 LDN 転送 GPL-3.0-only/AGPL-3.0、JS ペイロード MIT、
+  ESP-IDF Apache-2.0。原文と第三者表記は `third_party/Civ-Autoloader/` に同梱しています。
+  ファームウェアを同梱しないため、配布物に GPL/AGPL コードは含まれません。
+
+### kaiHEN 本体について
+
+kaiHEN 本体は同梱しません。S5 で SeanHeuc/kaihen fork **20261208.1**
+（Civ-Autoloader 推奨、`sdcard/kaihen/bootstrap.bin` 同梱、20261127.1 以上を満たす）を
+自動ダウンロードし、SHA-256 ピン `7c06c290…` で検証してから SD へ配置します。
+latest には追従しません（検証済みの組み合わせを固定し、上流の差し替えで壊れないため）。
+ドライブ一覧は既定で SD カード候補（リムーバブル・メディアあり）のみを表示します。
+SD リーダーが固定ドライブとして見える環境では「すべてのドライブを表示」を入れると
+固定ドライブも選んで配置できますが、システム/ネットワーク/メディアなしのドライブは
+グレーアウト表示で選択できません。フォーマットは誤消去防止のためリムーバブルのみです。
+既存の `kaihen/` は `kaihen.bak-YYYYMMDD-HHmmss` へ退避し、無関係なファイルは触りません。
+配置後は `kaihen/bootstrap.bin`、`kaihen/bin/{hen,ro,game}/main`、`hbmenu.nro` の存在を検証します。
+ダウンロード済みデータは `%APPDATA%\CivSetupWizard\cache` に保存され、SHA-256 一致時は
+再ダウンロードせず再利用します（S3/S5 にキャッシュ状態と保存先を表示、フォルダを開くリンク付き）。
+prod.keys は選択したパスだけを設定ファイルに記憶し、次回起動時に自動で読み込みます
+（鍵の中身は設定ファイルに書きません。ファイルが移動・削除されていたら再選択を促します）。
+任意で `Civ-Autoloader-S2.nro`（SHA-256 ピン `98ac941e…`）も `/switch/` へ配置できます。
+exFAT カードは本体の exFAT 有効化確認チェックが必須です。exFAT 未有効化の本体向けには、
+S5 の「FAT32 にフォーマット」でその場で FAT32 化できます。**破壊的操作です: 対象カードの
+全データが消え、元に戻せません。** リムーバブルドライブのみ対象で、ドライブ文字・容量・
+現在のファイルシステムを表示し、ドライブ文字の入力による明示確認を取ってから Windows 標準の
+format.com でクイックフォーマットします。管理者権限が必要な場合があります（勝手に昇格はしません）。
+32GB 超カードは Windows の版によって FAT32 フォーマットが拒否されることがあります
+（Windows 更新、Rufus 等の別ツール、32GB 以下カードを検討）。既に FAT32 の場合は不要と表示します。
+ドライブ表示は一覧・確認ダイアログとも「E:（容量 64GB / 空き xxGB、FAT32、ラベル）」形式です。
+フォーマットと配置の進捗バー・状況表示は分離し、それぞれのボタンの直下に出ます
+（開始時にその位置へ自動でスクロールします）。
+手動配置＋自己申告チェックの経路も残しています。
+
+### オートローダー（S6）について
+
+ESP32 が Civ VII のワイヤレスロビー（LDN）に参加し、UDP 9027 でオートローダーセーブを入れます。
+PC 側の送信処理はありません。S6 は手順案内と自己申告チェックだけです。
+
+- セーブは上書きされ、自動バックアップはありません。別ユーザーでの導入を推奨します。
+- 戻すときは本体設定でそのユーザーの Civ VII セーブデータを削除します。再導入は何度でもできます。
+- Civ-Autoloader は beta 版です。成功率は実機未検証です。
+
+### ソフトの導入（S5 / S7）について
+
+配置方法は S5 で選びます。**SD カード経由**（既定）では、SD が PC に挿さっている S5 の段階で
+選んだソフトを kaiHEN と一緒に `/switch/` へ配置します（既存ファイルは退避）。
+**FTP 経由**では、kaiHEN 起動後に S7 から送信します。
+`ounceshell`（kaiHEN に同梱される VitaShell 移植）は内蔵 FTP サーバーを持ち、
+`sdcard/switch/` 配下の `.nro` がメニューに並びます。
+
+- **一覧**: `hblist`（`ouncebrew/hblist` の `docs/index.md`）を 2026-11-25 時点で同梱しています。
+  JSON はメタデータのみ（id・表示名・カテゴリ・リポジトリ・種別・備考）で、**`.nro` などのバイナリは含みません**。
+  「リストを更新」で配布元の Markdown 表を取得して同梱分にマージします（取得に失敗したら同梱のまま）。
+- **導入**: GitHub Releases API（`/releases/latest`）で最新リリースを解決 → `.nro` を優先、無ければ `.zip` を取得して
+  中の `.nro` を選ぶ → サイズ検証 → キャッシュ（`cache/apps/<id>/`、同名・同サイズなら再ダウンロードしない）→
+  SD 経由は `/switch/` へ配置、FTP 経由は `STOR` で `sdcard/switch/<ファイル名>` へ送信。
+  S7 画面を開くと一覧を自動で 1 回更新します（一覧取得は PC のネット接続のみで Switch の IP は不要）。
+  進捗はダウンロード % と送信 % を分けて表示し、失敗理由（配布物なし／サイズ不一致／FTP 失敗）はカードと進捗欄に出します。
+  完了後はカードの状態が「導入済み」になり、次回の接続テスト時に `LIST` の結果からも判定されます。
+- **FTP**: 接続先 IP は S7 / S8 で手入力（両画面で共有）、ポート既定 **1337**、ユーザー / パスワード既定 `anonymous` / 空（画面で変更可）。
+  パスワードはディスクに保存しません。実装は PASV・`TYPE I`・`LIST`・`STOR` のみの最小構成で、
+  応答コード（`150` / `226` など）を厳密に確認します。`sdcard/switch` を開けない場合は `switch` も試します。
+- **未対応**: プラグイン（FTPD Plugin など）は配置先が未確認のため v1 では「未対応」表示のみ。
+  GitHub 以外（GitLab など）の配布元も自動取得しません（Moonlight など）。どちらも配布元から手動で入れてください。
+
+FTP のポート・認証は実機で未確認です（`ounceshell` の既定値とされる 1337 / anonymous を初期値にしています）。
+
+### exFAT 有効化（S8・任意）について
+
+実証済み経路だけを案内します: 本体 23.0.1 で Civ7 経由 kaiHEN を起動し、
+`nx2-exfat-installer.nro` を SD 配置（S5）または FTP 送信（S8）で用意して、
+本体側で機内モードにして [A] SD ループバックを実行する方式です。選択肢は
+① Available actions で [A] Install exFAT / Firmware from SD (100% offline)（[X] LAN は選ばない）→
+②「Transfer OK! Apply now via the official updater?」で [A] Confirm（[B] Cancel は選ばない）→
+③「SUCCESS! BootImagePackageExFat flashed... Reboot Switch 2 to enable exFAT!」で [+] Exit して再起動、
+の順です。メニューに戻ってもう一度 [A] を押さないでください（赤字 Receive failed が出ます）。
+
+- **入手方法**: [AIO NX2 Local Updater v1.0.1](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/)（JmpCallPoo、GBAtemp スレッド添付）の
+  `SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro`。
+  https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/
+  公式配布は GBAtemp 添付のみで公式チェックサムが公表されていないため、SHA 固定はできません。
+  代わりに添付 ID 固定の公式 URL から自動ダウンロードし、zip 内パスと NRO 形式を検証して
+  キャッシュ（`cache/exfat/`）します。同梱・再配布はしません。手元のファイル選択もできます。
+- **SD 配置レイアウト**: インストーラーは付随ファイルと同じフォルダに置きます。
+  `prod.keys` / `nx1_fw/` / `firmwares/NX2_23_0_1/` はユーザーが用意し、SD 経由では S5 で選択して一緒に配置します
+  （`prod.keys` は記憶済みパスが初期値。SD 上に平文で置かれるため、有効化完了後に削除してください。
+  パスだけを記憶し、鍵の中身は表示・ログ・設定に保存しません）。
+  FTP 経由では S8 で同じ選択をインストーラーと一緒に送信します。
+
+  ```
+  /switch/nx2-exfat-installer/
+    nx2-exfat-installer.nro
+    prod.keys
+    nx1_fw/
+    firmwares/NX2_23_0_1/
+  ```
+バージョン偽装や LDN 同バージョン exFAT 配信は実装していません。
+
+- **事前チェック**: 選んだファイルの存在・サイズ・拡張子と、先頭 0x14 バイトだけを読んで
+  offset `0x10` の NRO マジック `NRO0` を確認します。ファイル名が想定と違う場合は警告のみで送信は止めません。
+  送信直前にも再検証します。
+- **付随ファイルのチェック**: `prod.keys` / `nx1_fw/` / `firmwares/NX2_23_0_1/` の
+  存在とファイル数・合計サイズ（NX2 は `.nca` 数も）だけを表示します。**prod.keys の中身は開きません**（ログにも出しません）。
+  中身の正しさは保証しません。選択されているのに読めない種別がある場合は配置・送信を止めます。
+  未選択の種別は不足として明示した上で、インストーラーだけの配置・送信もできます。
+- **送信（FTP 経由）**: 手入力した IP と S7 と同じ FTP 設定（既定 1337 / anonymous / 空）を使い、
+  インストーラーと付随ファイルを `sdcard/switch/nx2-exfat-installer/`（開けない場合は `switch/` 配下）へ送ります。
+  進捗と失敗理由を表示します。同意チェックなしでは送信できません。「この工程を飛ばす」導線もあります。
+- **同梱・再配布しないもの**: インストーラー本体、kaiHEN 本体、Nintendo ファームウェア、prod.keys（インストーラーは公式配布元から取得するだけです）。
+  このツールは exploit / payload を自作しません。
+- **表示の境界**: 完了は経路に応じて「配置完了」／「送信完了（exFAT の適用は未検証）」までです。適用できたかは、
+  再起動後にオフラインで microSD Express が認識されるかで判断してください。
+  2211-0525 は同バージョンで既に exFAT 有効な場合にも出ることがあるため、表示だけで成否を断定しません。
+
+---
+
+## 画面構成
+
+- 上部バー: 左にブランドとサブタイトル、右に言語切替
+- その下: 横並びのステップチップ（1〜9、現在地を塗りで強調）
+- 中央: 最大幅 720px の単一カラム。角丸 14px のカードに見出し・説明・本文
+- フッタ: 左に短いヒント、右に「戻る / 次へ」
+
+配色はウォームな紙色の背景 `#F7F4EF`、深いティールのアクセント `#0F766E`、墨色の文字 `#1F2328`、警告は朱 `#B4342A` です。
+寸法・色・文言はそれぞれ `UI/Theme.cs`（UiLayout / Theme）、`Core/Localization/Strings.cs` に集約しているので、
+プレビュー作成や文言調整はその 2 ファイルを見れば足ります。
+S7 の一覧カードは 312 × 118 の 2 列（間隔 14、左 x=0 / 右 x=326）で、カード内の座標は
+`UI/Pages/AppsPage.cs` 冒頭のコメントにまとめています。
+
+---
+
+## ビルド
+
+```bash
+# ビルド（Linux でも EnableWindowsTargeting で通ります）
+dotnet build src/CivSetupWizard/CivSetupWizard.csproj -c Release
+
+# 軽量版（framework-dependent 単一 exe）
+dotnet publish src/CivSetupWizard/CivSetupWizard.csproj -c Release \
+  -r win-x64 --self-contained false \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+
+# 自己完結版（ランタイム同梱の単一 exe）
+dotnet publish src/CivSetupWizard/CivSetupWizard.csproj -c Release \
+  -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+```
+
+
+## テスト
+
+WinForms に依存しないロジック（`src/CivSetupWizard/Core/` ほか）は、同じソースをリンクした
+コンソールプロジェクトで Linux 上で検証できます。
+
+```bash
+dotnet run --project tests/CivSetup.Core.Tests/CivSetup.Core.Tests.csproj -c Release
+```
+
+現在 **146 件**（うちモック FTP 10 件は実行環境の TCP 制限で失敗する既知分）。
+
+対象: 言語判定（ja → 日本語 / それ以外 → 英語 / 保存値の優先）、リソース表の ja/en キー一致と非空、
+言語設定の読み書き、SLIP の組み立てと切り出し、要求/応答パケットのヘッダーとチェックサム、
+GET_SECURITY_INFO のチップ判定（ESP32-S3 / 別チップ）、RDID からの flash 容量判定（16MB / 8MB / 不明）、
+ROM 準拠の 1KB ブロック書き込み計画、イメージヘッダー検証、
+モック ROM に対する接続 → SPI 設定 → 書き込み → MD5 照合 → 再起動、チップ違い／8MB／容量不明／高速ボード失敗時の分岐、
+COM 番号の並べ替え、リリース JSON の解析、サイズ検証、`IP:ポート` の検証、IP 手入力の保持、
+および**ソースに旧方式（Pico / UF2 / ブリッジ / 配列）の経路や特定の名前・語が残っていないことの自動チェック**。
+
+Civ-Autoloader まわりは、合成ダミー値での keys blob 生成（形式・CRC32 既知ベクトル・欠落/長さ違いの報告に
+鍵の値が含まれないこと・ゼロ化）、合成 zip パッケージの SHA256SUMS 検証（正常系・SHA 不一致・欠落・
+パストラバーサル・展開フォルダ）、複数領域の重なり/範囲/整列検出とギャップ消去の使用範囲カバーを検証します。
+
+ソフト（S5 / S7）まわりは、同梱カタログ JSON の解析（必須項目・重複・壊れた JSON）、
+hblist の Markdown 表の解析（列順の変更・GitLab・Bundled・Plugin・リンク無し行）、
+asset の選択（`.nro` 優先 / `.zip` / デバッグ記号の除外 / zip 内 `.nro` / 該当なし）、
+**ループバックのモック FTP サーバーに対する `LIST` / `STOR` / 接続拒否 / 挨拶異常 / ログイン失敗 / PASV 不正 / 550 / 226 欠落 / サイズ不一致**、
+状態の判定（同梱・プラグイン・GitHub 以外・一覧からの導入済み判定）を検証します。
+
+exFAT（S8）まわりは、NRO マジック（offset 0x10 の `NRO0`）の正常系／不一致／欠落／拡張子違い、
+名前違いは警告のみであること、ローカルフォルダ構成の正常系／欠落／空フォルダ、
+**prod.keys の中身が結果に含まれず、Core/ExFat が鍵を読む API を使っていないこと**、
+同意・検証・接続先・任意チェックによる送信可否と、送信完了／スキップでのみ次へ進めることを検証します。
+配置経路まわりは、経路の既定値・設定保存/復元、ESP32 を抜いてよいかの出し分け、S8 SD 経由のゲーティング、
+追加配置計画（重複・欠落・.nro 以外で停止、exFAT インストーラーの配置先）、SD 一括配置（既存退避）、
+AIO zip からのインストーラー取り出しとキャッシュ再利用を検証します。
+
+---
+
+## 構成
+
+```
+src/CivSetupWizard/
+  Program.cs              エントリポイント
+  Core/                   WinForms 非依存の純粋ロジック（テスト対象）
+    Esp32/                ESP32-S3 のシリアル書き込み（WinForms 非依存）
+      Esp32Protocol.cs       ROM コマンド定数・SLIP・パケット・RDID 容量表
+      Esp32BootloaderClient.cs  同期 → チップ判定 → 消去 → 複数イメージ書込み → MD5（esptool 相当・スタブなし）
+      Esp32DeviceInfo.cs    チップ／flash 判定と表示
+      Esp32FlashPlan.cs     ROM 準拠 1KB ブロック計画、複数領域検証、ギャップ消去
+      FirmwareImageChecks.cs イメージヘッダー検証・SHA-256
+      SerialPortCatalog.cs  COM 番号の並べ替え
+      IEsp32Transport.cs    ポート抽象（テストではモック）
+    Autoloader/           Civ-Autoloader パッケージ検証と鍵 blob（WinForms 非依存）
+      AutoloaderPackage.cs  zip/フォルダ検証（SHA256SUMS・上限・トラバーサル対策）
+      ProdKeys.cs           必要な鍵 4 つの読み取りと keys blob 生成（値は出さない）
+    Localization/         言語判定・リソース表（ja/en）・メッセージ型
+    Settings/             表示言語・prod.keys パス・配置経路の保存（settings.json）
+    Placement/            配置経路（SD カード経由 / FTP 経由）と追加配置計画
+    GitHubRelease.cs      リリース JSON 解析
+    ReleaseSource.cs      配布元・フォールバック・サイズ検証
+    EndpointParser.cs     IP:ポート / IPv4 検証
+    ConsoleSession.cs     S7 / S8 で共有する手入力 IP
+    Homebrew/             ソフトの一覧・状態・FTP（WinForms 非依存）
+      HomebrewApp.cs         項目・種別・カテゴリ・リポジトリの解析
+      HomebrewCatalog.cs     カタログ JSON の解析とマージ
+      HomebrewListParser.cs  hblist の Markdown 表の解析
+      HomebrewAssetSelector.cs リリース asset と zip 内 .nro の選択
+      HomebrewStatus.cs      状態判定・置き場所・セッション設定
+      FtpClient.cs           PASV / TYPE I / LIST / STOR の最小実装
+    ExFat/                exFAT 有効化の検証・構成チェック・送信可否（WinForms 非依存）
+      ExFatPlan.cs           NRO マジック検証・フォルダ構成・CanSend / CanAdvance
+      ExFatInstallerSource.cs 入手元（AIO v1.0.1）・zip 内パス・SD 配置レイアウト・取り出し
+  Resources/Homebrew/    同梱カタログ（catalog.json、メタデータのみ）
+  Services/               OS・ネットワーク操作
+    HttpDownloader.cs     最新版解決・進捗付きダウンロード
+    SerialPortTransport.cs COM ポートの読み書き（System.IO.Ports）と一覧
+    Esp32FirmwareInstaller.cs 使用範囲消去→複数イメージ＋鍵 blob 書き込み→MD5照合
+    HomebrewResources.cs  同梱カタログの読み込み・hblist の取得
+    HomebrewInstaller.cs  リリース解決→キャッシュへダウンロード→zip 展開→FTP 送信
+    ExFatInstallerFetcher.cs 公式添付からインストーラー取得→取り出し→キャッシュ
+  UI/                     ウィザード UI（WinForms）
+    Theme.cs              寸法（UiLayout）と配色（Theme）
+    Chrome.cs             ステップチップ・言語切替
+    CardPanel.cs          角丸カード
+    StackLayout.cs        折り返しテキストの縦積み
+    WizardPage.cs         ページ基底（言語切替で作り直す）
+    MainForm.cs           枠・ナビゲーション
+    HomebrewCard.cs       一覧カードの枠
+    Pages/                9 ステップ分の画面
+tests/CivSetup.Core.Tests/  ロジックのコンソールテスト
+```
+
+---
+
+## 既知の未検証点（NOT TESTED）
+
+以下は**実際には確認できていません**。実機で試す場合は自己責任でお願いします。
+
+- **実機確認済み（2026-12-09〜10、開発者の Windows PC / ESP32-S3 N16R8 / Switch 2 23.0.1）**:
+  ESP32 書き込み（自動リセットで BOOT+RST 不要だった）、SD 配置と FAT32 フォーマット（249.9GB カード）、
+  セーブ導入、kaiHEN 起動（FS レース 4 回失敗→本体再起動→5 回目成功、日本国内モデル＋日本語カートリッジ）。
+- **配置経路の切替（1.9.0）**: 実機再テスト待ち。SD 経由の一括配置、S7/S8 の案内表示、exFAT インストーラーの自動ダウンロードは未検証です。
+- **ソフトの実機導入（S7 FTP）**: **NOT TESTED**。実機の `ounceshell` FTP への接続・`sdcard/switch` への書き込みは行っていません。
+  FTP のポート（1337）・認証（anonymous / 空）・`sdcard/switch` の見え方（FTP のルート位置）は**未確認**です。
+  検証はローカルのモック FTP サーバーに対するプロトコルテストまでです。
+- **実リリースからの `.nro` 取得**: 未検証（アプリからの HTTP 取得・zip 展開は実行していません）。
+- **exFAT 有効化（S8）**: SD 経由の配置と本体側 [A] 実行は実機で成功確認済み（2026-12-10、再起動後に microSD Express 認識）。
+  FTP 経由のインストーラー送信は未検証です。
+- **90DNS の IP アドレス**: 広く公開されている値を初期表示しています。**必ず配布元の最新値を確認してください。**
+- **OS 言語の自動判定**: 日本語 Windows での実測は未実施（判定ロジックは単体テスト済み）。
+- **画面スケーリング**: レイアウトは固定寸法（1000×700）で、Windows の表示スケール 125 / 150% での見た目は未確認です。
+
+また、GitHub API のレート制限（未認証）に当たった場合はフォールバック URL を使用します。
+
+---
+
+## クレジット
+
+- [Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)（SeanHeuc）— ESP32 インストーラーとオートローダーセーブ。ライセンス表記は `third_party/Civ-Autoloader/` に同梱。
+- kaiHEN（SeanHeuc fork を使用）— 本体側の HEN。
+- [AIO NX2 Local Updater](https://gbatemp.net/threads/updating-a-switch-2-to-23-0-1-from-a-modded-switch-1.686892/)（JmpCallPoo）— exFAT インストーラー（nx2-exfat-installer.nro）の配布元。
+- CivSwitch / CivSwitchFS（Gezine）— 元の仕組み。
+
+## ライセンス
+
+GPL-2.0。[LICENSE](LICENSE) を参照してください。
+
+本ツールは上記プロジェクトの公式ツールではありません。
+
+## 免責
+
+本ツールは教育・研究目的の補助ツールです。利用によって生じたいかなる損害についても、作者は責任を負いません。
+任天堂および各権利者の商標・著作権を侵害する意図はありません。ゲームソフトの複製物の入手・配布を助長する機能はありません。
+

@@ -1,0 +1,6 @@
+# Bundled resources are verified by SHA-256 against upstream hashes.
+# Never let checkout line-ending conversion (CRLF on Windows) alter them.
+src/CivSetupWizard/Resources/BridgeSeed/persist-bootstrap.js binary
+src/CivSetupWizard/Resources/BridgeSeed/save-template.bin binary
+third_party/firmware/images/*.bin binary
+third_party/*.zip binary

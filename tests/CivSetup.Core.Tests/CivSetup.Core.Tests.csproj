@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CivSetup.Core.Tests</RootNamespace>
+    <AssemblyName>CivSetup.Core.Tests</AssemblyName>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <Version>0.1.0</Version>
+    <InformationalVersion>v0.1.0-pre</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms プロジェクトと同じソースをリンクして Linux 上で検証する -->
+    <Compile Include="..\..\src\CivSetupWizard\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Autoloader\*.cs" Link="Core\Autoloader\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Esp32\*.cs" Link="Core\Esp32\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\ExFat\*.cs" Link="Core\ExFat\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Downloads\*.cs" Link="Core\Downloads\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\SdCard\*.cs" Link="Core\SdCard\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Homebrew\*.cs" Link="Core\Homebrew\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Localization\*.cs" Link="Core\Localization\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Settings\*.cs" Link="Core\Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Core\Placement\*.cs" Link="Core\Placement\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CivSetupWizard\Services\ExFatInstallerFetcher.cs" Link="Linked\ExFatInstallerFetcher.cs" />
+    <Compile Include="..\..\src\CivSetupWizard\Services\HttpDownloader.cs" Link="Linked\HttpDownloader.cs" />
+  </ItemGroup>
+
+</Project>

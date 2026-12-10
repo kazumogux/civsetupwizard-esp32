@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Linux/macOS 上でもビルドできるようにする -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CivSetupWizard</AssemblyName>
+    <RootNamespace>CivSetupWizard</RootNamespace>
+    <Product>CivSetupWizard - ESP32</Product>
+    <AssemblyTitle>CivSetupWizard - ESP32</AssemblyTitle>
+    <Version>0.1.0</Version>
+    <InformationalVersion>v0.1.0-pre</InformationalVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <!-- OS 側のスケーリングに任せ、レイアウトは全 DPI で同一にする -->
+    <ApplicationHighDpiMode>DpiUnaware</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>ja;en;es;zh</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- COM ポート（ESP32-S3 のシリアル書き込み）。 -->
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 純粋ロジック層（Core/）は WinForms 非依存。テストプロジェクトが同じソースをリンクする。 -->
+    <Compile Update="Core\*.cs;Core\Autoloader\*.cs">
+      <Visible>true</Visible>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 同梱するのは一覧メタデータとライセンス表記のみ。ファームウェア・kaiHEN は同梱しない。 -->
+    <!-- 一覧のメタデータ（.nro は含まない）。 -->
+    <EmbeddedResource Include="Resources\Homebrew\catalog.json"
+                      LogicalName="CivSetupWizard.Homebrew.catalog.json" />
+    <!-- Civ-Autoloader のライセンス・第三者表記（ファームウェア自体は同梱しない）。 -->
+    <Content Include="..\..\third_party\Civ-Autoloader\*.txt"
+             Link="third_party\Civ-Autoloader\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\Civ-Autoloader\*.md"
+             Link="third_party\Civ-Autoloader\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
