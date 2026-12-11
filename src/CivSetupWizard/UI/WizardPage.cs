@@ -90,14 +90,19 @@ internal abstract class WizardPage : UserControl
     /// <summary>文言を当て直し、レイアウトと本文を作り直す。</summary>
     public void ApplyLanguage()
     {
+        _titleLabel.Font = Theme.BoldScaled(21f);
         _titleLabel.Text = L.T(TitleKey);
-        _titleLabel.Bounds = new Rectangle(UiLayout.CardPadding, 22, UiLayout.InnerWidth, 34);
+        _titleLabel.Bounds = new Rectangle(
+            UiLayout.CardPadding, Theme.S(22), UiLayout.InnerWidth, Theme.S(34));
 
+        _descLabel.Font = Theme.BodyScaled(9.8f);
         _descLabel.Text = L.T(DescriptionKey);
-        var descHeight = StackLayout.Measure(_descLabel.Text, UiLayout.InnerWidth);
-        _descLabel.Bounds = new Rectangle(UiLayout.CardPadding, 62, UiLayout.InnerWidth, descHeight);
+        // 実寸の幅と拡大済みフォントで測る（同じ座標系で渡す）。
+        var descHeight = StackLayout.Measure(_descLabel.Text, UiLayout.InnerWidth, _descLabel.Font);
+        _descLabel.Bounds = new Rectangle(
+            UiLayout.CardPadding, Theme.S(62), UiLayout.InnerWidth, descHeight);
 
-        _bodyTop = _descLabel.Bounds.Bottom + 16;
+        _bodyTop = _descLabel.Bounds.Bottom + Theme.S(16);
         LayoutCard();
 
         Rebuild();
@@ -109,17 +114,19 @@ internal abstract class WizardPage : UserControl
     /// </summary>
     private void LayoutCard()
     {
-        var cardWidth = Math.Min(UiLayout.ContentWidth, Math.Max(320, Width - 16));
+        var cardWidth = Math.Min(UiLayout.ContentWidth, Math.Max(Theme.S(320), Width - 16));
         var cardHeight = Height > 0 ? Height : UiLayout.CardHeight;
         _card.Bounds = new Rectangle(
             Math.Max(0, (Width - cardWidth) / 2), 0, cardWidth, cardHeight);
+        _titleLabel.Width = Math.Max(0, cardWidth - UiLayout.CardPadding * 2);
+        _descLabel.Width = _titleLabel.Width;
         if (_bodyTop > 0)
         {
             Body.Bounds = new Rectangle(
                 UiLayout.CardPadding,
                 _bodyTop,
-                UiLayout.InnerWidth,
-                Math.Max(60, cardHeight - _bodyTop - 22));
+                Math.Max(0, cardWidth - UiLayout.CardPadding * 2),
+                Math.Max(Theme.S(60), cardHeight - _bodyTop - Theme.S(22)));
         }
     }
 
@@ -148,13 +155,25 @@ internal abstract class WizardPage : UserControl
                 control.Dispose();
             }
 
-            var stack = new StackLayout(Body, 0, UiLayout.StackWidth);
+            // 本文は 100% の論理座標・論理フォントで組み立て、最後に
+            // 表示倍率で一括拡大する（寸法だけでなくフォントも。詳細は
+            // Theme.ScaleBodyControl）。測定は論理座標で済んでいるため、
+            // 拡大後の折り返し・余白は 100% と同じ比率で伸びる。
+            var logicalStackWidth = UiLayout.StackWidth / Theme.ScaleFactor;
+            var stack = new StackLayout(Body, 0, (int)Math.Round(logicalStackWidth));
             BuildUi(stack);
-            var contentHeight = stack.Y + 4;
-            Body.AutoScrollMinSize = new Size(0, contentHeight);
+            foreach (var control in Body.Controls.Cast<Control>().ToArray())
+            {
+                Theme.ScaleBodyControl(control);
+            }
+
+            // 下端に余白を持たせ、最後の項目（同意チェック等）が
+            // スクロールし切ってもカード下端で切れて見えないようにする。
+            var contentHeight = Theme.S(stack.Y + 24);
+            Body.AutoScrollMinSize = new Size(UiLayout.StackWidth, contentHeight);
 
             var target = _scrollYOnRebuild is { } requestedY
-                ? ScrollPositionMath.Clamp(requestedY, contentHeight, Body.ClientSize.Height)
+                ? ScrollPositionMath.Clamp(Theme.S(requestedY), contentHeight, Body.ClientSize.Height)
                 : ScrollPositionMath.Clamp(savedScrollY, contentHeight, Body.ClientSize.Height);
             _scrollYOnRebuild = null;
             Body.AutoScrollPosition = new Point(0, target);

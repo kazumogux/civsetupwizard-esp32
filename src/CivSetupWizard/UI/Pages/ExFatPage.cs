@@ -10,7 +10,7 @@ using CivSetupWizard.Services;
 namespace CivSetupWizard.UI.Pages;
 
 /// <summary>
-/// S8: exFAT 有効化（任意）。
+/// 「9 exFAT」: exFAT 有効化（任意）。
 /// kaiHEN / ounceshell 起動済みの本体へ、ユーザーが用意した既存の
 /// nx2-exfat-installer.nro を ounceshell FTP で sdcard/switch/ へ送るだけ。
 /// インストーラー・ファームウェア・prod.keys は同梱もダウンロードもしない。
@@ -35,7 +35,6 @@ internal sealed class ExFatPage : WizardPage
     private TextBox? _portBox;
     private TextBox? _userBox;
     private TextBox? _passwordBox;
-    private Button? _pickButton;
     private Label? _fileLabel;
     private CheckBox? _agreeBox;
     private Button? _sendButton;
@@ -82,7 +81,7 @@ internal sealed class ExFatPage : WizardPage
         }
 
         // 配置記録・経路の最新状態で必ず作り直す
-        // （S5 で配置したのに古い「配置記録がありません」が残らないように）。
+        // （「6 exFATファイル」で配置したのに古い表示が残らないように）。
         ApplyLanguage();
     }
 
@@ -122,11 +121,20 @@ internal sealed class ExFatPage : WizardPage
                     9f, FontStyle.Bold, Theme.Danger);
                 stack.Add(
                     missingLabel,
-                    Math.Max(20, StackLayout.Measure(missingLabel.Text, stack.Width)),
+                    Math.Max(20, StackLayout.Measure(missingLabel.Text, stack.Width, missingLabel.Font)),
                     8);
             }
             stack.AddLinkedSmall(L.T("exfat.source.note"), L.T("exfat.source.linkText"), ExFatInstallerSource.ThreadUrl, 8);
             stack.AddNotice(ExFatInstallerSource.SdLayout, 12);
+            if (!PlacementSession.ExFatInstallerPlaced || missingCompanions.Length > 0)
+            {
+                // 配置し直しは「6 exFATファイル」ページへ戻るのが確実。
+                var backToFiles = Theme.SecondaryButton(L.T("exfat.route.sd.backToFiles"));
+                backToFiles.Width = 360;
+                backToFiles.Click += (_, _) => RequestNavigate(typeof(ExFatFilesPage));
+                stack.Add(backToFiles, 36, 12);
+            }
+
             AddConsoleSteps(stack);
             _skipBox = Theme.CheckBox(L.T("exfat.skip"));
             _skipBox.Checked = _skipped;
@@ -169,7 +177,7 @@ internal sealed class ExFatPage : WizardPage
         stack.AddAt(ipNote, ipNote.Bounds, 0);
         stack.Space(ipY + 34 - stack.Y);
 
-        // --- FTP の設定（S7 と同じセッション値を共有する） ---
+        // --- FTP の設定（「8 アプリ」と同じセッション値を共有する） ---
         var ftpY = stack.Y;
         AddFieldLabel(stack, L.T("apps.ftp.port"), 0, ftpY, 46);
         _portBox = Theme.TextBox();
@@ -199,13 +207,37 @@ internal sealed class ExFatPage : WizardPage
         stack.AddSection(L.T("exfat.file.heading"), 6);
         stack.AddLinkedSmall(L.T("exfat.source.note"), L.T("exfat.source.linkText"), ExFatInstallerSource.ThreadUrl, 6);
         stack.AddNotice(ExFatInstallerSource.SdLayout, 8);
-        _pickButton = Theme.PrimaryButton(L.T("exfat.file.pick"));
-        _pickButton.Width = 232;
-        _pickButton.Click += OnPickClicked;
-        stack.Add(_pickButton, 32, 6);
+        PathPickerRow.Add(
+            stack,
+            L.T("sd.exfat.installer.label"),
+            _installerPath,
+            _busy,
+            () => OnPickClicked(null, EventArgs.Empty),
+            path =>
+            {
+                if (string.Equals(path, _installerPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                _installerPath = path;
+                _installerCheck = path is null
+                    ? null
+                    : ExFatPlan.ValidateInstaller(path);
+                if (_state == ExFatSendState.Sent)
+                {
+                    _state = ExFatSendState.Idle;
+                    _status = null;
+                    _progressValue = 0;
+                }
+
+                AppendLog(FileStatusText());
+                ApplyLanguage();
+                RaiseStateChanged();
+            });
 
         _fileLabel = Theme.Label(FileStatusText(), 9f, FontStyle.Regular, FileStatusColor());
-        stack.Add(_fileLabel, Math.Max(20, StackLayout.Measure(_fileLabel.Text, stack.Width)), 10);
+        stack.Add(_fileLabel, Math.Max(20, StackLayout.Measure(_fileLabel.Text, stack.Width, _fileLabel.Font)), 10);
 
         // --- 付随ファイル（インストーラーと一緒に FTP 送信する） ---
         stack.AddSmall(L.T("exfat.companion.ftpNote"), 6);
@@ -239,7 +271,7 @@ internal sealed class ExFatPage : WizardPage
         stack.Add(_progressLabel, 20, 4);
 
         _statusLabel = Theme.Label(StatusText(), 9.2f, FontStyle.Regular, _status is null ? Theme.Muted : _statusColor);
-        stack.Add(_statusLabel, Math.Max(22, StackLayout.Measure(_statusLabel.Text, stack.Width)), 12);
+        stack.Add(_statusLabel, Math.Max(22, StackLayout.Measure(_statusLabel.Text, stack.Width, _statusLabel.Font)), 12);
 
         // --- 送信後の本体側手順 ---
         AddConsoleSteps(stack);
@@ -337,10 +369,6 @@ internal sealed class ExFatPage : WizardPage
             _sendButton.Text = L.T(_busy ? "exfat.sending" : "exfat.send");
         }
 
-        if (_pickButton is not null)
-        {
-            _pickButton.Enabled = !_busy;
-        }
 
 
         if (_skipBox is not null)
@@ -375,7 +403,7 @@ internal sealed class ExFatPage : WizardPage
         {
             _statusLabel.Text = L.Format(message);
             _statusLabel.ForeColor = color;
-            _statusLabel.Height = Math.Max(20, StackLayout.Measure(_statusLabel.Text, _statusLabel.Width));
+            _statusLabel.Height = Math.Max(Theme.S(20), StackLayout.Measure(_statusLabel.Text, _statusLabel.Width, _statusLabel.Font));
         }
     }
 

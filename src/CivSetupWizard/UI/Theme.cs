@@ -8,40 +8,41 @@ namespace CivSetupWizard.UI;
 /// </summary>
 internal static class UiLayout
 {
-    public const int WindowWidth = 1000;
-    public const int WindowHeight = 700;
+    // 基準値は 100% のときの寸法。表示倍率（Theme.ScalePercent）で拡大する。
+    // 100% では従来とまったく同じ値になる。
+    public static int WindowWidth => Theme.S(1000);
+    public static int WindowHeight => Theme.S(700);
 
-    public const int TopBarHeight = 64;
-    public const int ChipsHeight = 54;
-    public const int FooterHeight = 84;
+    public static int TopBarHeight => Theme.S(64);
+    public static int ChipsHeight => Theme.S(54);
+    public static int FooterHeight => Theme.S(84);
 
     /// <summary>中央寄せする単一カラムの幅。</summary>
-    public const int ContentWidth = 720;
-    public const int CardRadius = 14;
-    public const int CardPadding = 32;
+    public static int ContentWidth => Theme.S(720);
+    public static int CardRadius => Theme.S(14);
+    public static int CardPadding => Theme.S(32);
 
-    public const int ContentTop = TopBarHeight + ChipsHeight;
+    public static int ContentTop => TopBarHeight + ChipsHeight;
 
     public static int CardLeft => (WindowWidth - ContentWidth) / 2;
 
     public static int CardHeight => WindowHeight - ContentTop - FooterHeight;
 
     /// <summary>カード内側の幅（左右パディングを引いたもの）。</summary>
-    public const int InnerWidth = ContentWidth - CardPadding * 2;
+    public static int InnerWidth => ContentWidth - CardPadding * 2;
 
     /// <summary>
     /// 縦スクロールバーが出ても横スクロールバーが出ないようにするための余白。
     /// </summary>
-    public const int ScrollGutter = 18;
+    public static int ScrollGutter => Theme.S(18);
 
-    public const int StackWidth = InnerWidth - ScrollGutter;
+    public static int StackWidth => InnerWidth - ScrollGutter;
 
     // フッタ
-    public const int FooterButtonTop = WindowHeight - FooterHeight + 22;
-    public const int BackWidth = 110;
-    public const int NextWidth = 150;
-    public const int ButtonHeight = 40;
-    public const int Margin = 40;
+    public static int BackWidth => Theme.S(110);
+    public static int NextWidth => Theme.S(150);
+    public static int ButtonHeight => Theme.S(40);
+    public static int Margin => Theme.S(40);
 }
 
 /// <summary>配色とフォント。ウォームな紙色 + 深いティール + 墨色。</summary>
@@ -62,8 +63,71 @@ internal static class Theme
 
     private const string Family = "Yu Gothic UI";
 
+    /// <summary>
+    /// 表示倍率（100 / 125 / 150 / 200%）。本文（WizardPage.Body）は
+    /// 100% の論理座標・論理フォントで組み立ててから ScaleBodyControl で
+    /// 一括拡大するため、Px（本文用フォント）は倍率を含まない。外枠
+    /// （タイトルバー・チップ・フッタ・ページ見出し）は S() / PxScaled()
+    /// で直接拡大する。
+    /// </summary>
+    public static int ScalePercent { get; set; } = CivSetup.Core.UiScale.DefaultPercent;
+
+    public static float ScaleFactor =>
+        (float)CivSetup.Core.UiScale.Factor(ScalePercent);
+
+    /// <summary>論理 px を表示倍率で拡大した px。</summary>
+    public static int S(int value) =>
+        (int)Math.Round(value * ScaleFactor, MidpointRounding.AwayFromZero);
+
     /// <summary>pt 指定を px に直す（DPI 非依存のアプリなので常に 96dpi 基準）。</summary>
     public static float Px(float points) => points * 96f / 72f;
+
+    /// <summary>外枠用: pt 指定を表示倍率込みで px に直す。</summary>
+    public static float PxScaled(float points) => Px(points) * ScaleFactor;
+
+    public static Font BodyScaled(float size = 9.8f) =>
+        new(Family, PxScaled(size), FontStyle.Regular, GraphicsUnit.Pixel);
+
+    public static Font BoldScaled(float size = 9.8f) =>
+        new(Family, PxScaled(size), FontStyle.Bold, GraphicsUnit.Pixel);
+
+    /// <summary>
+    /// 論理座標で組み立てた本文コントロールを表示倍率で一括拡大する。
+    /// Control.Scale は位置・寸法（子コントロール含む）しか拡大せず、
+    /// フォントは拡大しない。そのため寸法だけ倍率ぶん大きくなり、文字は
+    /// 100% のまま相対的に小さく見え、段落下に大きな空白ができていた
+    /// （200% で顕著）。ここでツリー全体のフォントと、寸法ではない
+    /// ComboBox.ItemHeight も同じ倍率で拡大する。
+    /// 高さ測定は論理座標のまま（論理幅＋論理フォント）で済んでいるので、
+    /// 拡大後の実寸は測定値×倍率と一致し、折り返し・余白は崩れない。
+    /// 100% では何もしない（従来と同一）。
+    /// </summary>
+    public static void ScaleBodyControl(Control control)
+    {
+        var factor = ScaleFactor;
+        if (Math.Abs(factor - 1f) <= 0.001f)
+        {
+            return;
+        }
+
+        control.Scale(new SizeF(factor, factor));
+        ScaleFontsRecursive(control, factor);
+    }
+
+    private static void ScaleFontsRecursive(Control control, float factor)
+    {
+        var font = control.Font;
+        control.Font = new Font(font.FontFamily, font.Size * factor, font.Style, font.Unit);
+        if (control is ComboBox combo)
+        {
+            combo.ItemHeight = Math.Max(1, (int)Math.Round(combo.ItemHeight * factor));
+        }
+
+        foreach (Control child in control.Controls)
+        {
+            ScaleFontsRecursive(child, factor);
+        }
+    }
 
     public static Font Body(float size = 9.8f) => new(Family, Px(size), FontStyle.Regular, GraphicsUnit.Pixel);
 

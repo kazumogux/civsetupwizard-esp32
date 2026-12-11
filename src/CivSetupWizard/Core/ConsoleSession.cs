@@ -2,7 +2,7 @@ namespace CivSetup.Core;
 
 /// <summary>
 /// ウィザード内で引き継ぐ Switch の IP アドレス（手入力）。
-/// 新方式では S5 で接続先が得られないため、S7 / S8 でユーザーが入力した
+/// 新方式では SD 配置時に接続先が得られないため、「8 アプリ」/「9 exFAT」でユーザーが入力した
 /// IP をここに保持し、両画面で共有する。FTP ポート等は HomebrewSession 側。
 /// </summary>
 public static class ConsoleSession

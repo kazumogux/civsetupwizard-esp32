@@ -503,3 +503,43 @@ public static class SdCardInstaller
         }
     }
 }
+
+/// <summary>SD カード上の kaiHEN 必須ファイルの実地確認結果。</summary>
+public sealed record KaihenCardStatus(
+    IReadOnlyList<string> PresentFiles,
+    IReadOnlyList<string> MissingFiles)
+{
+    public bool Complete => MissingFiles.Count == 0;
+}
+
+public static class KaihenCardCheck
+{
+    /// <summary>
+    /// カード（targetRoot）上に kaiHEN の必須ファイルが非空で揃っているか
+    /// 読み直して確認する。配置記録ではなくカードの中身で判定する。
+    /// </summary>
+    public static KaihenCardStatus CheckCard(string targetRoot)
+    {
+        var present = new List<string>();
+        var missing = new List<string>();
+        foreach (var relative in KaihenPackage.RequiredFiles)
+        {
+            var full = Path.Combine(
+                targetRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+            var ok = false;
+            try
+            {
+                var info = new FileInfo(full);
+                ok = info.Exists && info.Length > 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ok = false;
+            }
+
+            (ok ? present : missing).Add(relative);
+        }
+
+        return new KaihenCardStatus(present, missing);
+    }
+}

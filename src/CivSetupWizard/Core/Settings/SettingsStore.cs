@@ -26,6 +26,7 @@ public sealed class SettingsStore
     private const string ExFatInstallerPlacedProperty = "exFatInstallerPlaced";
     private const string PlacedCompanionsProperty = "placedCompanions";
     private const string PlacedFilesProperty = "placedFiles";
+    private const string UiScaleProperty = "uiScale";
 
     public SettingsStore(string filePath, string? legacyFilePath = null)
     {
@@ -82,6 +83,25 @@ public sealed class SettingsStore
 
     public bool TrySaveLanguage(AppLanguage language, out string? error) =>
         TryUpdate(LanguageProperty, language.Code(), out error);
+
+    /// <summary>保存済みの表示倍率（%）。未保存・不明な値は 100。</summary>
+    public int LoadUiScalePercent()
+    {
+        try
+        {
+            return UiScale.Parse(ParseStringProperty(ReadExistingJson(), UiScaleProperty));
+        }
+        catch (Exception)
+        {
+            return UiScale.DefaultPercent;
+        }
+    }
+
+    public bool TrySaveUiScalePercent(int percent, out string? error) =>
+        TryUpdate(UiScaleProperty, UiScale.Normalize(percent).ToString(), out error);
+
+    public static int ParseUiScalePercent(string? json) =>
+        UiScale.Parse(ParseStringProperty(json, UiScaleProperty));
 
     /// <summary>保存済みの prod.keys パス。未保存・読めないなら null。</summary>
     public string? LoadProdKeysPath()
@@ -147,8 +167,8 @@ public sealed class SettingsStore
         PlacementRoutes.Parse(ParseStringProperty(json, PlacementRouteProperty));
 
     /// <summary>
-    /// S5 の配置記録（インストーラー・付随ファイル・配置ファイル名）。
-    /// アプリを閉じても S8 の表示と一致させるため保存する。
+    /// SD 配置の記録（インストーラー・付随ファイル・配置ファイル名）。
+    /// アプリを閉じても各ページの表示と一致させるため保存する。
     /// 配置成功時のみ書き、選択変更・フォーマット時は消す。
     /// </summary>
     public (bool InstallerPlaced, IReadOnlyList<ExFatCompanionKind> Companions, IReadOnlyList<string> Files)

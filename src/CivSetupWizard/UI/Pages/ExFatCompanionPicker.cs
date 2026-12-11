@@ -9,11 +9,11 @@ namespace CivSetupWizard.UI.Pages;
 
 /// <summary>
 /// exFAT 付随ファイル（prod.keys / nx1_fw/ / firmwares/NX2_23_0_1/）の
-/// 選択 UI。S5（SD 経由の配置）と S8（FTP 経由の送信）で共用する。
+/// 選択 UI。「6 exFATファイル」（SD 経由の配置）と「9 exFAT」（FTP 経由の送信）で共用する。
 /// 選択パスは settings.json に記憶する（prod.keys はパスだけ。
 /// 鍵の中身は表示・ログ・設定に保存しない）。
-/// チェックを外すか選択を消せば、その種別は配置・送信しない
-/// （不足として明示される）。
+/// NX2 アプリと同じ「ラベル + パス欄 + 参照…」行で選ぶ。
+/// パス欄を空にすれば、その種別は配置・送信しない（不足として明示される）。
 /// </summary>
 internal sealed class ExFatCompanionPicker
 {
@@ -42,13 +42,13 @@ internal sealed class ExFatCompanionPicker
     public ExFatCompanionPlan? TryPlan(out Msg error) =>
         ExFatCompanions.TryPlan(Selections, out error);
 
-    public void Build(StackLayout stack, Control owner, bool busy, Action onChanged)
+    public void Build(StackLayout stack, Control owner, bool disabled, Action onChanged)
     {
         stack.AddSection(L.T("sd.companion.title"), 4);
         stack.AddSmall(L.T("sd.companion.note"), 6);
         foreach (var kind in ExFatCompanions.All)
         {
-            BuildRow(stack, owner, busy, onChanged, kind);
+            BuildRow(stack, owner, disabled, onChanged, kind);
         }
 
         var plan = TryPlan(out _);
@@ -65,59 +65,48 @@ internal sealed class ExFatCompanionPicker
         var label = Theme.Label(
             summary, 9f, FontStyle.Bold,
             missing.Count == 0 ? Theme.Accent : Theme.Danger);
-        stack.Add(label, Math.Max(20, StackLayout.Measure(summary, stack.Width)), 8);
+        stack.Add(label, Math.Max(20, StackLayout.Measure(summary, stack.Width, label.Font)), 8);
     }
 
     private void BuildRow(
         StackLayout stack,
         Control owner,
-        bool busy,
+        bool disabled,
         Action onChanged,
         ExFatCompanionKind kind)
     {
-        var titleKey = kind switch
+        var labelKey = kind switch
         {
-            ExFatCompanionKind.ProdKeys => "sd.companion.prodkeys",
-            ExFatCompanionKind.Nx1Firmware => "sd.companion.nx1",
-            _ => "sd.companion.nx2",
+            ExFatCompanionKind.ProdKeys => "sd.companion.prodkeys.label",
+            ExFatCompanionKind.Nx1Firmware => "sd.companion.nx1.label",
+            _ => "sd.companion.nx2.label",
         };
-        var box = Theme.CheckBox(L.T(titleKey));
-        box.Checked = _included[kind];
-        box.Enabled = !busy;
-        box.CheckedChanged += (_, _) =>
-        {
-            _included[kind] = box.Checked;
-            onChanged();
-        };
-        stack.Add(box, 24, 2);
+        PathPickerRow.Add(
+            stack,
+            L.T(labelKey),
+            _included[kind] ? _paths[kind] : null,
+            disabled,
+            () => Pick(owner, kind, onChanged),
+            path =>
+            {
+                if (string.Equals(path, _included[kind] ? _paths[kind] : null,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                _paths[kind] = path;
+                _included[kind] = path is not null;
+                SavePath(kind, path ?? string.Empty);
+                onChanged();
+            });
 
         if (kind == ExFatCompanionKind.ProdKeys)
         {
             var warn = Theme.Label(
                 L.T("sd.companion.prodkeys.warn"), 8.6f, FontStyle.Regular, Theme.Danger);
-            stack.Add(warn, Math.Max(20, StackLayout.Measure(warn.Text, stack.Width)), 4);
+            stack.Add(warn, Math.Max(20, StackLayout.Measure(warn.Text, stack.Width, warn.Font)), 4);
         }
-
-        var rowY = stack.Y;
-        var pick = Theme.SecondaryButton(L.T(
-            ExFatCompanions.IsDirectory(kind) ? "sd.companion.pickFolder" : "sd.companion.pickFile"));
-        pick.Bounds = new Rectangle(0, rowY, 180, 30);
-        pick.Enabled = !busy;
-        pick.Click += (_, _) => Pick(owner, kind, onChanged);
-        stack.AddAt(pick, pick.Bounds, 0);
-
-        var clear = Theme.SecondaryButton(L.T("sd.companion.clear"));
-        clear.Bounds = new Rectangle(188, rowY, 140, 30);
-        clear.Enabled = !busy && _paths[kind] is not null;
-        clear.Click += (_, _) =>
-        {
-            _paths[kind] = null;
-            _included[kind] = false;
-            SavePath(kind, string.Empty);
-            onChanged();
-        };
-        stack.AddAt(clear, clear.Bounds, 0);
-        stack.Space(rowY + 34 - stack.Y);
 
         var check = ExFatCompanions.Check(kind, _included[kind] ? _paths[kind] : null);
         var text = check.Ok
@@ -140,7 +129,7 @@ internal sealed class ExFatCompanionPicker
             : L.F("sd.companion.missing", ExFatCompanions.DisplayName(kind));
         var status = Theme.Label(
             text, 8.6f, FontStyle.Regular, check.Ok ? Theme.Accent : Theme.Danger);
-        stack.Add(status, Math.Max(20, StackLayout.Measure(text, stack.Width)), 8);
+        stack.Add(status, Math.Max(20, StackLayout.Measure(text, stack.Width, status.Font)), 8);
     }
 
     private void Pick(Control owner, ExFatCompanionKind kind, Action onChanged)

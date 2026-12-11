@@ -9,7 +9,7 @@ using CivSetupWizard.Services;
 namespace CivSetupWizard.UI.Pages;
 
 /// <summary>
-/// S7: 自作ソフトを入れる。
+/// 「8 アプリ」: 自作ソフトを入れる。
 /// 一覧のカードを押すと、配布元の最新リリースから .nro を取得し、
 /// ounceshell の内蔵 FTP で sdcard/switch へ送る。
 ///
@@ -200,7 +200,7 @@ internal sealed class AppsPage : WizardPage
             8.8f,
             FontStyle.Regular,
             _testMessage is null ? Theme.Muted : _testColor);
-        stack.Add(_testLabel, Math.Max(20, StackLayout.Measure(_testLabel.Text, stack.Width)), 8);
+        stack.Add(_testLabel, Math.Max(20, StackLayout.Measure(_testLabel.Text, stack.Width, _testLabel.Font)), 8);
 
         stack.AddSeparator(10);
 
@@ -269,7 +269,7 @@ internal sealed class AppsPage : WizardPage
             9f,
             FontStyle.Bold,
             _statusMessage is null ? Theme.Muted : _statusColor);
-        stack.Add(_statusLabel, Math.Max(20, StackLayout.Measure(_statusLabel.Text, stack.Width)), 6);
+        stack.Add(_statusLabel, Math.Max(20, StackLayout.Measure(_statusLabel.Text, stack.Width, _statusLabel.Font)), 6);
         _progressBar = Theme.Progress();
         stack.Add(_progressBar, 16, 6);
         _progressLabel = Theme.Label(ProgressText(), 8.8f, FontStyle.Regular, Theme.Muted);
@@ -510,7 +510,7 @@ internal sealed class AppsPage : WizardPage
         {
             _statusLabel.Text = L.Format(message);
             _statusLabel.ForeColor = color;
-            _statusLabel.Height = Math.Max(20, StackLayout.Measure(_statusLabel.Text, _statusLabel.Width));
+            _statusLabel.Height = Math.Max(Theme.S(20), StackLayout.Measure(_statusLabel.Text, _statusLabel.Width, _statusLabel.Font));
         }
     }
 

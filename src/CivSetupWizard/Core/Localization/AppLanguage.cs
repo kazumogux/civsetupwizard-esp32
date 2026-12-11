@@ -8,6 +8,8 @@ public enum AppLanguage
     English = 1,
     Spanish = 2,
     Chinese = 3,
+    Portuguese = 4,
+    Korean = 5,
 }
 
 public static class AppLanguageExtensions
@@ -17,6 +19,8 @@ public static class AppLanguageExtensions
         AppLanguage.Japanese => "ja",
         AppLanguage.Spanish => "es",
         AppLanguage.Chinese => "zh",
+        AppLanguage.Portuguese => "pt",
+        AppLanguage.Korean => "ko",
         _ => "en",
     };
 
@@ -25,6 +29,8 @@ public static class AppLanguageExtensions
         AppLanguage.Japanese => "日本語",
         AppLanguage.Spanish => "Español",
         AppLanguage.Chinese => "中文",
+        AppLanguage.Portuguese => "Português",
+        AppLanguage.Korean => "한국어",
         _ => "English",
     };
 
@@ -34,6 +40,8 @@ public static class AppLanguageExtensions
             AppLanguage.Japanese => "ja-JP",
             AppLanguage.Spanish => "es-ES",
             AppLanguage.Chinese => "zh-CN",
+            AppLanguage.Portuguese => "pt-BR",
+            AppLanguage.Korean => "ko-KR",
             _ => "en-US",
         });
 
@@ -55,12 +63,24 @@ public static class AppLanguageExtensions
             return AppLanguage.Chinese;
         }
 
+        if (normalized.StartsWith("pt-", StringComparison.Ordinal))
+        {
+            return AppLanguage.Portuguese;
+        }
+
+        if (normalized.StartsWith("ko-", StringComparison.Ordinal))
+        {
+            return AppLanguage.Korean;
+        }
+
         return normalized switch
         {
             "ja" or "ja-jp" or "jp" => AppLanguage.Japanese,
             "en" or "en-us" or "en-gb" => AppLanguage.English,
             "es" or "es-es" or "es-mx" => AppLanguage.Spanish,
             "zh" or "zh-cn" or "zh-hans" or "zh-tw" or "zh-hk" => AppLanguage.Chinese,
+            "pt" or "pt-br" or "pt-pt" => AppLanguage.Portuguese,
+            "ko" or "ko-kr" => AppLanguage.Korean,
             _ => null,
         };
     }
@@ -81,6 +101,12 @@ public static class LanguageDetector
 
     /// <summary>中国語のプライマリ言語 ID（LANG_CHINESE）。</summary>
     public const int ChinesePrimaryLanguageId = 0x04;
+
+    /// <summary>ポルトガル語のプライマリ言語 ID（LANG_PORTUGUESE）。</summary>
+    public const int PortuguesePrimaryLanguageId = 0x16;
+
+    /// <summary>韓国語のプライマリ言語 ID（LANG_KOREAN）。</summary>
+    public const int KoreanPrimaryLanguageId = 0x12;
 
     public static AppLanguage DetectFromOs()
     {
@@ -128,6 +154,8 @@ public static class LanguageDetector
             JapanesePrimaryLanguageId => AppLanguage.Japanese,
             SpanishPrimaryLanguageId => AppLanguage.Spanish,
             ChinesePrimaryLanguageId => AppLanguage.Chinese,
+            PortuguesePrimaryLanguageId => AppLanguage.Portuguese,
+            KoreanPrimaryLanguageId => AppLanguage.Korean,
             _ => AppLanguage.English,
         };
     }

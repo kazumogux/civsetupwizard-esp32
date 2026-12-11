@@ -177,7 +177,7 @@ internal sealed class FirmwarePage : WizardPage
         _packageLabel = Theme.Label(
             _packageMessage is { } pm ? L.Format(pm) : L.T("s3.pkg.none"),
             8.9f, FontStyle.Regular, _packageMessage is null ? Theme.Muted : _packageColor);
-        stack.Add(_packageLabel, Math.Max(20, StackLayout.Measure(_packageLabel.Text, stack.Width)), 4);
+        stack.Add(_packageLabel, Math.Max(20, StackLayout.Measure(_packageLabel.Text, stack.Width, _packageLabel.Font)), 4);
         var cacheLink = Theme.Link(L.T("dl.cache.openFolder"));
         cacheLink.Bounds = new Rectangle(0, stack.Y, 320, 22);
         cacheLink.LinkClicked += (_, _) => new PinnedDownloader().OpenCacheFolder();
@@ -197,12 +197,12 @@ internal sealed class FirmwarePage : WizardPage
         _keysLabel = Theme.Label(
             _keysMessage is { } km ? L.Format(km) : L.T("s3.keys.none"),
             8.9f, FontStyle.Regular, _keysMessage is null ? Theme.Muted : _keysColor);
-        stack.Add(_keysLabel, Math.Max(20, StackLayout.Measure(_keysLabel.Text, stack.Width)), 10);
+        stack.Add(_keysLabel, Math.Max(20, StackLayout.Measure(_keysLabel.Text, stack.Width, _keysLabel.Font)), 10);
 
         // 実行（不足が分かるチェックリスト + 常時押せる開始ボタン。
         // 不足時は押下時に列挙して警告する）
         _checklist = Theme.Label(ChecklistText(), 9f, FontStyle.Regular, ChecklistColor());
-        stack.Add(_checklist, Math.Max(20, StackLayout.Measure(_checklist.Text, stack.Width)), 8);
+        stack.Add(_checklist, Math.Max(20, StackLayout.Measure(_checklist.Text, stack.Width, _checklist.Font)), 8);
 
         _write = Theme.PrimaryButton(L.T(_busy ? "s3.writing" : "s3.write"));
         _write.Width = 240;
@@ -536,9 +536,15 @@ internal sealed class FirmwarePage : WizardPage
 
     private void EnsureBanner()
     {
+        // 表示倍率・言語が変わっても追従できるよう、表示のたびに作り直す
+        // （使い回すと作成時の倍率・言語のまま固定されてしまう）。
         if (_banner is not null)
         {
-            return;
+            Controls.Remove(_banner);
+            _banner.Dispose();
+            _banner = null;
+            _bannerLabel = null;
+            _bannerCancel = null;
         }
 
         _banner = new Panel
@@ -557,6 +563,8 @@ internal sealed class FirmwarePage : WizardPage
         _bannerCancel.Click += (_, _) => _cts?.Cancel();
         _banner.Controls.Add(_bannerCancel);
         Controls.Add(_banner);
+        // 論理座標で組み立てたので表示倍率で一括拡大する（寸法＋フォント）。
+        Theme.ScaleBodyControl(_banner);
     }
 
     private void Rescan()
@@ -644,7 +652,7 @@ internal sealed class FirmwarePage : WizardPage
 
         _deviceLabel.Text = DeviceText();
         _deviceLabel.ForeColor = DeviceColor();
-        _deviceLabel.Height = Math.Max(20, StackLayout.Measure(_deviceLabel.Text, _deviceLabel.Width));
+        _deviceLabel.Height = Math.Max(Theme.S(20), StackLayout.Measure(_deviceLabel.Text, _deviceLabel.Width, _deviceLabel.Font));
     }
 
     private IReadOnlyList<WriteMissingItem> MissingItems() =>
@@ -699,7 +707,7 @@ internal sealed class FirmwarePage : WizardPage
         {
             _checklist.Text = ChecklistText();
             _checklist.ForeColor = ChecklistColor();
-            _checklist.Height = Math.Max(20, StackLayout.Measure(_checklist.Text, _checklist.Width));
+            _checklist.Height = Math.Max(Theme.S(20), StackLayout.Measure(_checklist.Text, _checklist.Width, _checklist.Font));
         }
     }
 

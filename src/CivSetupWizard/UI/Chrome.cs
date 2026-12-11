@@ -9,12 +9,10 @@ namespace CivSetupWizard.UI;
 internal sealed class StepChips : Control
 {
     private readonly List<string> _labels = new();
-    private readonly Font _font = Theme.Body(8.6f);
-    private readonly Font _fontCurrent = Theme.Bold(8.6f);
 
-    public const int ChipWidth = 94;
-    public const int ChipHeight = 30;
-    public const int ChipGap = 8;
+    public static int ChipWidth => Theme.S(94);
+    public static int ChipHeight => Theme.S(30);
+    public static int ChipGap => Theme.S(8);
 
     public StepChips()
     {
@@ -54,7 +52,7 @@ internal sealed class StepChips : Control
 
         // 狭いウィンドウではチップ幅を縮めて全ステップが収まるようにする。
         var chipWidth = Math.Min(
-            ChipWidth, Math.Max(48, (Width - 16 - (count - 1) * ChipGap) / count));
+            ChipWidth, Math.Max(Theme.S(48), (Width - 16 - (count - 1) * ChipGap) / count));
         var total = count * chipWidth + (count - 1) * ChipGap;
         var x = Math.Max(0, (Width - total) / 2);
         var y = (Height - ChipHeight) / 2;
@@ -87,10 +85,11 @@ internal sealed class StepChips : Control
 
             var color = isCurrent ? Color.White : isDone ? Theme.AccentDark : Theme.Muted;
             var text = $"{i + 1}  {_labels[i]}";
+            using var font = isCurrent ? Theme.BoldScaled(8.6f) : Theme.BodyScaled(8.6f);
             TextRenderer.DrawText(
                 g,
                 text,
-                isCurrent ? _fontCurrent : _font,
+                font,
                 rect,
                 color,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
@@ -98,14 +97,12 @@ internal sealed class StepChips : Control
     }
 }
 
-/// <summary>右上の言語切替（日本語 / English / Español / 中文）。</summary>
+/// <summary>右上の言語切替（日本語 / English / Español / 中文 / Português / 한국어）。</summary>
 internal sealed class LanguageSwitch : Control
 {
     private static readonly AppLanguage[] Languages =
-        { AppLanguage.Japanese, AppLanguage.English, AppLanguage.Spanish, AppLanguage.Chinese };
+        { AppLanguage.Japanese, AppLanguage.English, AppLanguage.Spanish, AppLanguage.Chinese, AppLanguage.Portuguese, AppLanguage.Korean };
 
-    private readonly Font _font = Theme.Body(8.8f);
-    private readonly Font _fontActive = Theme.Bold(8.8f);
 
     public LanguageSwitch()
     {
@@ -115,8 +112,8 @@ internal sealed class LanguageSwitch : Control
             true);
         BackColor = Theme.Background;
         Cursor = Cursors.Hand;
-        Height = 30;
-        Width = 336;
+        Height = Theme.S(30);
+        Width = Theme.S(504);
     }
 
     public AppLanguage Value { get; private set; } = AppLanguage.Japanese;
@@ -164,10 +161,11 @@ internal sealed class LanguageSwitch : Control
             g.FillPath(fill, path);
         }
 
+        using var font = active ? Theme.BoldScaled(8.8f) : Theme.BodyScaled(8.8f);
         TextRenderer.DrawText(
             g,
             text,
-            active ? _fontActive : _font,
+            font,
             rect,
             active ? Color.White : Theme.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);

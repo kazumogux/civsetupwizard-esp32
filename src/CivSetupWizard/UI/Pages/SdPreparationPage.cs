@@ -2,7 +2,6 @@ using System.Drawing;
 using System.Windows.Forms;
 using CivSetup.Core;
 using CivSetup.Core.Downloads;
-using CivSetup.Core.ExFat;
 using CivSetup.Core.Homebrew;
 using CivSetup.Core.Localization;
 using CivSetup.Core.Placement;
@@ -13,7 +12,8 @@ using CivSetupWizard.Services;
 namespace CivSetupWizard.UI.Pages;
 
 /// <summary>
-/// S5: kaiHEN の自動ダウンロードと SD カードへの配置。
+/// 「5 SD card」: kaiHEN の自動ダウンロードと SD カードへの配置。
+/// exFAT ファイルは次の「6 exFATファイル」ページで別に配置する。
 /// ドライブ一覧は既定で SD カード候補（リムーバブル）のみ。
 /// 「すべてのドライブを表示」で固定ドライブ等も出せるが、
 /// システム/ネットワーク/メディアなしは選択不可（グレーアウト＋理由）。
@@ -28,12 +28,12 @@ internal sealed class SdPreparationPage : WizardPage
     private readonly SettingsStore _settings = SettingsStore.CreateDefault();
     private readonly IReadOnlyList<HomebrewApp> _catalog;
     private readonly HashSet<string> _selectedAppIds = new(StringComparer.OrdinalIgnoreCase);
-    private bool _includeExFatInstaller = true;
-    private readonly ExFatCompanionPicker _companions = new();
-    private bool _exFatSkippedNote;
-    private string? _exFatInstallerPath;
     private string? _localNroPath;
-    private readonly bool[] _checks = new bool[2];
+    // 手動確認チェック（ユーザーがこのセッションで自分で入れたものだけ）。
+    // 配置成功で自動的に入るチェックとは区別し、前回セッションの状態では進めない。
+    private readonly bool[] _manualChecks = new bool[2];
+    private KaihenCardStatus? _cardStatus;
+    private string? _installedRoot;
     private readonly List<DriveCandidate> _allDrives = new();
     private List<DriveCandidate> _drives = new();
     private int _selectedDrive = -1;
@@ -72,8 +72,7 @@ internal sealed class SdPreparationPage : WizardPage
         _catalog = HomebrewResources.LoadCatalog()
             .Where(app => HomebrewStateResolver.AvailabilityOf(app) == HomebrewAvailability.Installable)
             .ToList();
-        // exFAT インストーラーは自動ダウンロードしない。
-        // ダウンロード済み AIO フォルダ内のファイルを「ファイルを選ぶ」で選んでもらう。
+        // exFAT ファイルの選択・配置は次の「6 exFATファイル」ページで行う。
     }
 
     public override string ChipKey => "chip.connect";
@@ -82,7 +81,21 @@ internal sealed class SdPreparationPage : WizardPage
 
     public override string DescriptionKey => "s5.desc";
 
-    public override bool CanAdvance => _checks.All(c => c);
+    // 進めるのは、選択中カードの実地確認で kaiHEN が揃っているか
+    // 手動チェックを入れた場合で、かつバージョン確認（このセッションで
+    // 配置したか手動チェック）が済んでいる場合だけ。
+    public override bool CanAdvance => PlacementRoutes.CanAdvanceSdPreparation(
+        _cardStatus is { Complete: true },
+        _manualChecks[0],
+        _installed && _installedRoot is not null &&
+            string.Equals(_installedRoot, SelectedDrive?.RootPath, StringComparison.OrdinalIgnoreCase),
+        _manualChecks[1]);
+
+    /// <summary>フッタヒント用: カード確認済みで進める場合はその旨を出す。</summary>
+    public string AdvanceHintKey =>
+        CanAdvance && _cardStatus is { Complete: true } && !_manualChecks[0]
+            ? "s5.hint.readyOnCard"
+            : CanAdvance ? "s5.hint.ready" : "s5.hint.wait";
 
     public override bool IsBusy => _busy;
 
@@ -179,12 +192,14 @@ internal sealed class SdPreparationPage : WizardPage
             _showAllDrives = showAllBox.Checked;
             _driveNotice = null;
             ApplyDriveFilter(SelectedDrive?.RootPath);
+            RefreshCardStatus();
             ApplyLanguage();
+            RaiseStateChanged();
         };
         stack.Add(showAllBox, 26, 6);
 
         _driveInfo = Theme.Label(DriveInfoText(), 8.9f, FontStyle.Regular, DriveInfoColor());
-        stack.Add(_driveInfo, Math.Max(20, StackLayout.Measure(_driveInfo.Text, stack.Width)), 8);
+        stack.Add(_driveInfo, Math.Max(20, StackLayout.Measure(_driveInfo.Text, stack.Width, _driveInfo.Font)), 8);
 
         if (SelectedVerdict == DriveVerdict.NeedsExFatConfirmation)
         {
@@ -223,7 +238,7 @@ internal sealed class SdPreparationPage : WizardPage
                 formatVerdict == SdFormatVerdict.AlreadyFat32 ? Theme.Accent : Theme.Danger);
             formatNote.Bounds = new Rectangle(232, formatY + 2, stack.Width - 232, 64);
             stack.AddAt(formatNote, formatNote.Bounds, 0);
-            stack.Space(formatY + Math.Max(42, StackLayout.Measure(formatNoteText, stack.Width - 232) + 6) - stack.Y);
+            stack.Space(formatY + Math.Max(42, StackLayout.Measure(formatNoteText, stack.Width - 232, formatNote.Font) + 6) - stack.Y);
         }
         else
         {
@@ -262,7 +277,7 @@ internal sealed class SdPreparationPage : WizardPage
         _formatStatus = Theme.Label(
             _formatStatusMessage is { } fm ? L.Format(fm) : string.Empty,
             9f, FontStyle.Regular, _formatStatusMessage is null ? Theme.Muted : _formatStatusColor);
-        stack.Add(_formatStatus, Math.Max(22, StackLayout.Measure(_formatStatus.Text, stack.Width)), 12);
+        stack.Add(_formatStatus, Math.Max(22, StackLayout.Measure(_formatStatus.Text, stack.Width, _formatStatus.Font)), 12);
 
         var s2Box = Theme.CheckBox(L.T("sd.s2.check"));
         s2Box.Checked = _includeS2;
@@ -272,7 +287,7 @@ internal sealed class SdPreparationPage : WizardPage
 
         var cacheLabel = Theme.Label(CacheStatusText(), 8.9f, FontStyle.Regular,
             _kaihenCached ? Theme.Accent : Theme.Muted);
-        stack.Add(cacheLabel, Math.Max(20, StackLayout.Measure(cacheLabel.Text, stack.Width)), 4);
+        stack.Add(cacheLabel, Math.Max(20, StackLayout.Measure(cacheLabel.Text, stack.Width, cacheLabel.Font)), 4);
         var cacheLink = Theme.Link(L.T("dl.cache.openFolder"));
         cacheLink.Bounds = new Rectangle(0, stack.Y, 320, 22);
         cacheLink.LinkClicked += (_, _) => new PinnedDownloader().OpenCacheFolder();
@@ -304,84 +319,6 @@ internal sealed class SdPreparationPage : WizardPage
                 };
                 stack.Add(appBox, 24, 2);
             }
-
-            stack.AddSeparator(10);
-
-            stack.Space(6);
-            var exFatBox = Theme.CheckBox(L.T("sd.exfat.check"));
-            exFatBox.Checked = _includeExFatInstaller;
-            exFatBox.Enabled = !_busy;
-            exFatBox.CheckedChanged += (_, _) =>
-            {
-                _includeExFatInstaller = exFatBox.Checked;
-                InvalidatePlacement();
-                ApplyLanguage();
-            };
-            stack.Add(exFatBox, 26, 4);
-
-            if (_includeExFatInstaller)
-            {
-                stack.AddLinkedSmall(L.T("sd.exfat.manualNote"), L.T("exfat.source.linkText"), ExFatInstallerSource.ThreadUrl, 4);
-                // 付随ファイルと同じ「ファイルを選ぶ／選択を外す」ボタン並び。
-                var exFatRowY = stack.Y;
-                var pickExFat = Theme.SecondaryButton(L.T("sd.exfat.pick"));
-                pickExFat.Bounds = new Rectangle(0, exFatRowY, 180, 30);
-                pickExFat.Enabled = !_busy;
-                pickExFat.Click += OnPickExFatClicked;
-                stack.AddAt(pickExFat, pickExFat.Bounds, 0);
-
-                var clearExFat = Theme.SecondaryButton(L.T("sd.companion.clear"));
-                clearExFat.Bounds = new Rectangle(188, exFatRowY, 140, 30);
-                clearExFat.Enabled = !_busy && _exFatInstallerPath is not null;
-                clearExFat.Click += (_, _) =>
-                {
-                    _exFatInstallerPath = null;
-                    InvalidatePlacement();
-                    ApplyLanguage();
-                };
-                stack.AddAt(clearExFat, clearExFat.Bounds, 0);
-                stack.Space(exFatRowY + 34 - stack.Y);
-
-                // 選択済み表示はボタンの下。
-                if (_exFatInstallerPath is not null && File.Exists(_exFatInstallerPath))
-                {
-                    var exFatStatus = L.F(
-                        "sd.exfat.selected",
-                        Path.GetFileName(_exFatInstallerPath),
-                        ReleaseSource.FormatBytes(new FileInfo(_exFatInstallerPath).Length));
-                    var statusLabel = Theme.Label(exFatStatus, 8.6f, FontStyle.Bold, Theme.Accent);
-                    stack.Add(statusLabel, Math.Max(20, StackLayout.Measure(exFatStatus, stack.Width)), 8);
-                }
-                else
-                {
-                    stack.AddSmall(L.T("sd.exfat.none"), 8);
-                }
-
-                if (!PlacementSession.ExFatInstallerPlaced)
-                {
-                    var prompt = Theme.Label(
-                        L.T(_exFatInstallerPath is not null && File.Exists(_exFatInstallerPath)
-                            ? "sd.exfat.selectedNotPlaced"
-                            : "sd.exfat.notPlacedYet"),
-                        9f, FontStyle.Bold, Theme.Danger);
-                    stack.Add(
-                        prompt,
-                        Math.Max(20, StackLayout.Measure(prompt.Text, stack.Width)),
-                        8);
-                }
-
-                // 配置先の一覧は選択操作の後、まとめとして最後に置く。
-                stack.AddSmall(L.T("sd.exfat.layout"), 2);
-                stack.AddNotice(ExFatInstallerSource.SdLayout, 6);
-
-            }
-
-            // 付随ファイル（prod.keys / nx1_fw / NX2 23.0.1）はインストーラーの下。
-            _companions.Build(stack, this, _busy, () =>
-            {
-                InvalidatePlacement();
-                ApplyLanguage();
-            });
 
             var pickLocal = Theme.SecondaryButton(L.T("sd.local.pick"));
             pickLocal.Width = 320;
@@ -427,29 +364,52 @@ internal sealed class SdPreparationPage : WizardPage
         _installStatus = Theme.Label(
             _installStatusMessage is { } im ? L.Format(im) : string.Empty,
             9f, FontStyle.Regular, _installStatusMessage is null ? Theme.Muted : _installStatusColor);
-        stack.Add(_installStatus, Math.Max(22, StackLayout.Measure(_installStatus.Text, stack.Width)), 12);
+        stack.Add(_installStatus, Math.Max(22, StackLayout.Measure(_installStatus.Text, stack.Width, _installStatus.Font)), 12);
 
         stack.AddSmall(L.T("sd.install.manualNote"), 10);
+
+        // カード上の実地確認（記録ではなく今挿さっているカードの中身）
+        stack.AddSection(L.T("s5.card.heading"), 4);
+        if (SelectedDrive is null || _cardStatus is null)
+        {
+            stack.AddSmall(L.T("s5.card.noDrive"), 8);
+        }
+        else if (_cardStatus.Complete)
+        {
+            var complete = Theme.Label(
+                L.T("s5.card.complete"), 9.2f, FontStyle.Bold, Theme.Accent);
+            stack.Add(complete, Math.Max(20, StackLayout.Measure(complete.Text, stack.Width, complete.Font)), 8);
+        }
+        else
+        {
+            var missing = Theme.Label(
+                L.F("s5.card.missing", string.Join(", ", _cardStatus.MissingFiles)),
+                9.2f, FontStyle.Bold, Theme.Danger);
+            stack.Add(missing, Math.Max(20, StackLayout.Measure(missing.Text, stack.Width, missing.Font)), 8);
+        }
+
         // SD の本体への挿入確認は「6 導入」ステップ 1 と重複するため、ここでは置かない。
         AddCheck(stack, 0, "s5.check.sd");
         AddCheck(stack, 1, "s5.check.version");
     }
 
     /// <summary>
-    /// 配置対象の選択が変わったら、前回の配置記録を取り消す。
-    /// 記録は配置成功時のみ残し、S8 表示と一致させる。
+    /// 配置対象の選択が変わったら、「5 SD card」の配置記録だけを取り消す。
+    /// 「6 exFATファイル」の記録は独立しているので消さない。
     /// </summary>
     private void InvalidatePlacement()
     {
-        var hadRecord = PlacementSession.ExFatInstallerPlaced ||
-                        PlacementSession.PlacedFiles.Count > 0 ||
-                        PlacementSession.PlacedCompanions.Count > 0;
-        PlacementSession.InvalidatePlaced();
-        _settings.TrySavePlacementRecord(false, [], [], out _);
+        var hadRecord = PlacementSession.PlacedFiles.Count > 0;
+        PlacementSession.InvalidateSdFilesPlaced();
+        _settings.TrySavePlacementRecord(
+            PlacementSession.ExFatInstallerPlaced,
+            PlacementSession.PlacedCompanions,
+            PlacementSession.PlacedFiles,
+            out _);
         if (_installed)
         {
             _installed = false;
-            _checks[0] = false;
+            _installedRoot = null;
         }
 
         if (hadRecord)
@@ -487,68 +447,6 @@ internal sealed class SdPreparationPage : WizardPage
         stack.AddSmall(L.T(descKey), 8);
     }
 
-    /// <summary>配置確認ダイアログに足す付随ファイルの要約（不足・平文警告含む）。</summary>
-    private static string CompanionConfirmText(ExFatCompanionPlan? companionPlan)
-    {
-        if (companionPlan is null)
-        {
-            return string.Empty;
-        }
-
-        var text = string.Empty;
-        if (companionPlan.IncludedKinds.Count > 0)
-        {
-            text += L.F(
-                "sd.install.confirm.companion",
-                string.Join(", ", companionPlan.IncludedKinds.Select(ExFatCompanions.DisplayName)),
-                ReleaseSource.FormatBytes(companionPlan.TotalBytes));
-            if (companionPlan.IncludedKinds.Contains(ExFatCompanionKind.ProdKeys))
-            {
-                text += L.T("sd.install.confirm.prodkeys");
-            }
-        }
-
-        if (!companionPlan.Complete)
-        {
-            text += L.F(
-                "sd.install.confirm.companionMissing",
-                string.Join(", ", companionPlan.MissingKinds.Select(ExFatCompanions.DisplayName)));
-        }
-
-        return text;
-    }
-
-    private void OnPickExFatClicked(object? sender, EventArgs e)
-    {
-        if (_busy)
-        {
-            return;
-        }
-
-        using var dialog = new OpenFileDialog
-        {
-            Title = L.T("exfat.pick.title"),
-            Filter = L.T("exfat.pick.filter"),
-            CheckFileExists = true,
-            Multiselect = false,
-        };
-        if (dialog.ShowDialog(this) != DialogResult.OK)
-        {
-            return;
-        }
-
-        var check = ExFatPlan.ValidateInstaller(dialog.FileName);
-        if (!check.Ok)
-        {
-            SetInstallStatus(check.Error ?? Msg.Of("exfat.error.noFile"), Theme.Danger);
-            return;
-        }
-
-        _exFatInstallerPath = dialog.FileName;
-        InvalidatePlacement();
-        ApplyLanguage();
-    }
-
     private void OnPickLocalClicked(object? sender, EventArgs e)
     {
         if (_busy)
@@ -573,11 +471,19 @@ internal sealed class SdPreparationPage : WizardPage
 
     private void AddCheck(StackLayout stack, int index, string key)
     {
+        // カード実地確認（配置確認）／このセッションの配置（バージョン確認）で
+        // 満たされている項目はチェック済み表示にして操作不可にする。
+        // それ以外はユーザーが自分で入れた手動チェックだけが有効。
+        var autoSatisfied = index == 0
+            ? _cardStatus is { Complete: true }
+            : _installed && _installedRoot is not null &&
+              string.Equals(_installedRoot, SelectedDrive?.RootPath, StringComparison.OrdinalIgnoreCase);
         var box = Theme.CheckBox(L.T(key));
-        box.Checked = _checks[index];
+        box.Checked = autoSatisfied || _manualChecks[index];
+        box.Enabled = !autoSatisfied && !_busy;
         box.CheckedChanged += (_, _) =>
         {
-            _checks[index] = box.Checked;
+            _manualChecks[index] = box.Checked;
             RaiseStateChanged();
         };
         stack.Add(box, 26, 10);
@@ -660,7 +566,9 @@ internal sealed class SdPreparationPage : WizardPage
         _exFatConfirmed = false;
         _formatDone = false;
         _driveNotice = null;
+        RefreshCardStatus();
         ApplyLanguage();
+        RaiseStateChanged();
     }
 
     private string DriveInfoText()
@@ -736,7 +644,17 @@ internal sealed class SdPreparationPage : WizardPage
 
         _driveNotice = null;
         ApplyDriveFilter(previousRoot);
+        RefreshCardStatus();
         ApplyLanguage();
+        RaiseStateChanged();
+    }
+
+    /// <summary>選択中カードの kaiHEN ファイルを読み直して実地確認する。</summary>
+    private void RefreshCardStatus()
+    {
+        _cardStatus = SelectedDrive is { } drive
+            ? KaihenCardCheck.CheckCard(drive.RootPath)
+            : null;
     }
 
     /// <summary>
@@ -844,8 +762,10 @@ internal sealed class SdPreparationPage : WizardPage
 
             // フォーマット後は配置済み状態をリセットし、FS を再確認する。
             _installed = false;
-            _checks[0] = false;
-            _checks[1] = false;
+            _installedRoot = null;
+            _manualChecks[0] = false;
+            _manualChecks[1] = false;
+            _cardStatus = null;
             PlacementSession.InvalidatePlaced();
             _settings.TrySavePlacementRecord(false, [], [], out _);
             _exFatConfirmed = false;
@@ -918,6 +838,14 @@ internal sealed class SdPreparationPage : WizardPage
         cancel.DialogResult = DialogResult.Cancel;
         dialog.Controls.Add(cancel);
 
+        // 論理座標で組み立てたので、本文と同じく表示倍率で一括拡大する
+        // （寸法＋フォント。MessageBox 等の OS ダイアログは対象外）。
+        dialog.ClientSize = new Size(Theme.S(560), Theme.S(300));
+        foreach (Control control in dialog.Controls.Cast<Control>().ToArray())
+        {
+            Theme.ScaleBodyControl(control);
+        }
+
         input.TextChanged += (_, _) =>
             ok.Enabled = SdFormat.ConfirmationMatches(input.Text, drive.RootPath);
         dialog.AcceptButton = ok;
@@ -934,7 +862,6 @@ internal sealed class SdPreparationPage : WizardPage
         }
 
         _busy = true;
-        _exFatSkippedNote = false;
         _cts = new CancellationTokenSource();
         _installProgressValue = 0;
         _scrollToInstall = true;
@@ -970,7 +897,7 @@ internal sealed class SdPreparationPage : WizardPage
                     _cts.Token).ConfigureAwait(true);
             }
 
-            // SD カード経由: 選んだソフトと exFAT インストーラーも一緒に配置する。
+            // SD カード経由: 選んだソフトも一緒に配置する（exFAT は次のページ）。
             var extraCandidates = new List<(string SourcePath, bool IsExFatInstaller)>();
             if (PlacementSession.IsSdRoute)
             {
@@ -1005,35 +932,6 @@ internal sealed class SdPreparationPage : WizardPage
                     extraCandidates.Add((_localNroPath, false));
                 }
 
-                if (_includeExFatInstaller)
-                {
-                    var installerPath = _exFatInstallerPath;
-                    if (installerPath is null || !ExFatPlan.ValidateInstaller(installerPath).Ok)
-                    {
-                        // インストーラーは自動ダウンロードしない。未選択でも
-                        // kaiHEN 配置全体は止めず、続行するか確認する。
-                        // 続行する場合はインストーラーだけ後から手動配置できる。
-                        var answer = MessageBox.Show(
-                            this,
-                            L.T("sd.exfat.missing.continue"),
-                            L.T("sd.exfat.missing.title"),
-                            MessageBoxButtons.YesNo,
-                            MessageBoxIcon.Warning);
-                        if (answer != DialogResult.Yes)
-                        {
-                            SetInstallStatus(Msg.Of("sd.exfat.missing.title"), Theme.Danger);
-                            return;
-                        }
-
-                        _exFatSkippedNote = true;
-                        installerPath = null;
-                    }
-
-                    if (installerPath is not null)
-                    {
-                        extraCandidates.Add((installerPath, true));
-                    }
-                }
             }
 
             var extraFiles = SdExtraPlan.TryPlan(extraCandidates, out var extraError);
@@ -1043,19 +941,6 @@ internal sealed class SdPreparationPage : WizardPage
                 return;
             }
 
-            // 付随ファイル（インストーラーを配置する場合のみ）。
-            ExFatCompanionPlan? companionPlan = null;
-            if (PlacementSession.IsSdRoute && _includeExFatInstaller &&
-                extraFiles.Any(f => f.IsExFatInstaller))
-            {
-                companionPlan = _companions.TryPlan(out var companionError);
-                if (companionPlan is null)
-                {
-                    SetInstallStatus(companionError, Theme.Danger);
-                    return;
-                }
-            }
-
             var plan = KaihenPackage.TryPlan(kaihenZip, drive.RootPath, out var planError);
             if (plan is null)
             {
@@ -1063,8 +948,7 @@ internal sealed class SdPreparationPage : WizardPage
                 return;
             }
 
-            var totalBytes = plan.TotalBytes + extraFiles.Sum(f => f.Size) +
-                             (companionPlan?.TotalBytes ?? 0);
+            var totalBytes = plan.TotalBytes + extraFiles.Sum(f => f.Size);
             if (totalBytes > drive.FreeSpace)
             {
                 SetInstallStatus(Msg.Of("sd.install.failed", "NoSpace", ReleaseSource.FormatBytes(totalBytes)), Theme.Danger);
@@ -1083,8 +967,7 @@ internal sealed class SdPreparationPage : WizardPage
                     (plan.KaihenFolderExists ? L.T("sd.install.confirm.backup") : string.Empty) +
                     (extraFiles.Count > 0
                         ? L.F("sd.install.confirm.extra", extraFiles.Count)
-                        : string.Empty) +
-                    CompanionConfirmText(companionPlan)),
+                        : string.Empty)),
                 L.T("sd.install.confirm.title"),
                 MessageBoxButtons.OKCancel,
                 MessageBoxIcon.Warning);
@@ -1101,7 +984,7 @@ internal sealed class SdPreparationPage : WizardPage
                     drive.RootPath,
                     s2Path,
                     extraFiles,
-                    companionPlan,
+                    null,
                     DateTime.Now,
                     percent => Post(() =>
                     {
@@ -1120,13 +1003,11 @@ internal sealed class SdPreparationPage : WizardPage
             _installed = result.Ok;
             if (result.Ok)
             {
-                _checks[0] = true;
-                _checks[1] = true;
+                _installedRoot = drive.RootPath;
+                RefreshCardStatus();
                 _installProgressValue = 100;
-                PlacementSession.MarkPlaced(
-                    extraFiles.Select(f => f.RelativePath),
-                    extraFiles.Any(f => f.IsExFatInstaller),
-                    companionPlan?.IncludedKinds);
+                PlacementSession.MarkSdFilesPlaced(
+                    extraFiles.Select(f => f.RelativePath));
                 _settings.TrySavePlacementRecord(
                     PlacementSession.ExFatInstallerPlaced,
                     PlacementSession.PlacedCompanions,
@@ -1134,26 +1015,7 @@ internal sealed class SdPreparationPage : WizardPage
                     out _);
             }
 
-            if (result.Ok && companionPlan is { Complete: false })
-            {
-                SetInstallStatus(
-                    Msg.Of(
-                        "sd.install.confirm.companionMissing",
-                        string.Join(
-                            ", ",
-                            companionPlan.MissingKinds.Select(ExFatCompanions.DisplayName))),
-                    Theme.Danger);
-            }
-            else if (result.Ok && _exFatSkippedNote)
-            {
-                SetInstallStatus(
-                    Msg.Of("sd.install.doneSkippedExFat", L.Format(result.Message)),
-                    Theme.Accent);
-            }
-            else
-            {
-                SetInstallStatus(result.Message, result.Ok ? Theme.Accent : Theme.Danger);
-            }
+            SetInstallStatus(result.Message, result.Ok ? Theme.Accent : Theme.Danger);
         }
         catch (OperationCanceledException)
         {

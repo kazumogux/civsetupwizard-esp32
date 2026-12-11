@@ -11,7 +11,7 @@ public readonly record struct Msg(string Key, object[] Args)
 }
 
 /// <summary>
-/// 画面に出す文言の唯一の窓口。キーで ja / en / es / zh の辞書を引く。
+/// 画面に出す文言の唯一の窓口。キーで ja / en / es / zh / pt / ko の辞書を引く。
 /// 言語を切り替えると以降の参照がすべて新言語になる。
 /// </summary>
 public static class L
@@ -44,6 +44,8 @@ public static class L
         AppLanguage.Japanese => Strings.Ja,
         AppLanguage.Spanish => Strings.Es,
         AppLanguage.Chinese => Strings.Zh,
+        AppLanguage.Portuguese => Strings.Pt,
+        AppLanguage.Korean => Strings.Ko,
         _ => Strings.En,
     };
 

@@ -2,7 +2,7 @@ using CivSetup.Core.Localization;
 
 namespace CivSetupWizard.UI.Pages;
 
-/// <summary>S9: 完了と以後の起動方法（文言キーは従来どおり s7.*）。</summary>
+/// <summary>「10 完了」: 完了と以後の起動方法（文言キーは従来どおり s7.*）。</summary>
 internal sealed class FinishPage : WizardPage
 {
     public override string ChipKey => "chip.done";

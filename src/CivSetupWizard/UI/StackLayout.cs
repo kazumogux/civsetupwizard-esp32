@@ -89,7 +89,7 @@ internal sealed class StackLayout
                 // ブラウザを開けなくてもウィザードは止めない。
             }
         };
-        var height = Measure(text, _width);
+        var height = Measure(text, _width, label.Font);
         label.Bounds = new Rectangle(_left, Y, _width, height);
         _host.Controls.Add(label);
         Y += height + gapAfter;
@@ -106,7 +106,11 @@ internal sealed class StackLayout
     /// <summary>朱色の注意ボックス。</summary>
     public Panel AddNotice(string text, int gapAfter = 12)
     {
-        var measured = Measure(text, _width - 32);
+        var label = Theme.Label(text, 9.2f, FontStyle.Regular, Theme.Ink);
+        // フォールバックフォント（韓国語等）では実描画が測定よりわずかに
+        // 高くなることがあるため、ラベルとボックスに数 px の余裕を持たせる
+        // （最終行がボックス下端で切れないように）。
+        var measured = Measure(text, _width - 32, label.Font) + 6;
         var box = new Panel
         {
             Bounds = new Rectangle(_left, Y, _width, measured + 26),
@@ -120,7 +124,6 @@ internal sealed class StackLayout
             BackColor = Theme.Danger,
         };
 
-        var label = Theme.Label(text, 9.2f, FontStyle.Regular, Theme.Ink);
         label.Bounds = new Rectangle(16, 13, _width - 32, measured);
 
         box.Controls.Add(bar);
@@ -159,7 +162,7 @@ internal sealed class StackLayout
 
         var titleWidth = _width - badge - 12;
         var titleLabel = Theme.Label(title, 10f, FontStyle.Bold, Theme.Ink);
-        var titleHeight = Measure(title, titleWidth);
+        var titleHeight = Measure(title, titleWidth, titleLabel.Font);
         titleLabel.Bounds = new Rectangle(_left + badge + 12, top, titleWidth, titleHeight);
         _host.Controls.Add(titleLabel);
 
@@ -168,7 +171,7 @@ internal sealed class StackLayout
         if (!string.IsNullOrEmpty(detail))
         {
             var detailLabel = Theme.Label(detail, 8.8f, FontStyle.Regular, Theme.Muted);
-            var detailHeight = Measure(detail, titleWidth);
+            var detailHeight = Measure(detail, titleWidth, detailLabel.Font);
             detailLabel.Bounds = new Rectangle(_left + badge + 12, y + 2, titleWidth, detailHeight);
             _host.Controls.Add(detailLabel);
             y = detailLabel.Bounds.Bottom;
@@ -188,27 +191,33 @@ internal sealed class StackLayout
 
     private void Place(Label label, int gapAfter, int indent = 0)
     {
-        var height = Measure(label.Text, _width - indent);
+        var height = Measure(label.Text, _width - indent, label.Font);
         label.Bounds = new Rectangle(_left + indent, Y, _width - indent, height);
         _host.Controls.Add(label);
         Y += height + gapAfter;
     }
 
-    /// <summary>指定幅で折り返したときの高さを実測する（明示改行も 1 行ずつ数える）。</summary>
-    public static int Measure(string? text, int width)
+    /// <summary>
+    /// 指定幅で折り返したときの高さを、実際に表示するフォントで実測する
+    /// （明示改行も 1 行ずつ数える）。フォントを省略して本文サイズで測ると、
+    /// 補足（8.6pt）等の小さい文字で「行数が多い・行高が高い」と誤判定し、
+    /// 段落の下に大きな空白ができてしまう（125% で目立った）。
+    /// 幅とフォントは同じ座標系で渡すこと（論理座標なら論理幅+論理フォント、
+    /// 実寸なら実幅+拡大済みフォント）。
+    /// </summary>
+    public static int Measure(string? text, int width, Font font)
     {
         if (string.IsNullOrEmpty(text))
         {
             return 0;
         }
 
-        using var probe = Theme.Label(text);
         var total = 0;
         foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
         {
             var size = TextRenderer.MeasureText(
                 line.Length == 0 ? " " : line,
-                probe.Font,
+                font,
                 new Size(Math.Max(width, 40), int.MaxValue),
                 TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
             total += size.Height;

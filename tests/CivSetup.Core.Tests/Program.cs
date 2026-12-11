@@ -108,9 +108,9 @@ internal static class Program
             True(Strings.Ja.Count >= 100, $"key count = {Strings.Ja.Count}");
         });
 
-        Test("ja / en / es / zh のキー集合が完全に一致し全て非空", () =>
+        Test("ja / en / es / zh / pt / ko のキー集合が完全に一致し全て非空", () =>
         {
-            var tables = new[] { Strings.Ja, Strings.En, Strings.Es, Strings.Zh };
+            var tables = new[] { Strings.Ja, Strings.En, Strings.Es, Strings.Zh, Strings.Pt, Strings.Ko };
             var reference = tables[0].Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
             foreach (var table in tables)
             {
@@ -124,7 +124,7 @@ internal static class Program
             }
         });
 
-        Test("es / zh の言語判定・コード・保存値", () =>
+        Test("es / zh / pt の言語判定・コード・保存値", () =>
         {
             Equal(AppLanguage.Spanish, LanguageDetector.Detect(0x0C0A, CultureInfo.InvariantCulture), "es-ES id");
             Equal(AppLanguage.Chinese, LanguageDetector.Detect(0x0804, CultureInfo.InvariantCulture), "zh-CN id");
@@ -136,11 +136,100 @@ internal static class Program
             Equal(AppLanguage.Chinese, AppLanguageExtensions.ParseCode("zh-Hans"), "parse zh-Hans");
             Equal(AppLanguage.Spanish, SettingsStore.ParseLanguage("""{ "language": "es" }"""), "saved es");
             Equal(AppLanguage.Chinese, SettingsStore.ParseLanguage("""{ "language": "zh" }"""), "saved zh");
+            Equal(AppLanguage.Portuguese, LanguageDetector.Detect(0x0416, CultureInfo.InvariantCulture), "pt-BR id");
+            Equal(AppLanguage.Portuguese, LanguageDetector.Detect(0x0816, CultureInfo.InvariantCulture), "pt-PT id");
+            Equal(AppLanguage.Portuguese, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("pt-BR")), "pt fallback");
+            Equal("pt", AppLanguage.Portuguese.Code(), "pt code");
+            Equal("Português", AppLanguage.Portuguese.DisplayName(), "pt display");
+            Equal(AppLanguage.Portuguese, AppLanguageExtensions.ParseCode("pt"), "parse pt");
+            Equal(AppLanguage.Portuguese, AppLanguageExtensions.ParseCode("pt-BR"), "parse pt-BR");
+            Equal(AppLanguage.Portuguese, AppLanguageExtensions.ParseCode("pt-PT"), "parse pt-PT");
+            Equal(AppLanguage.Portuguese, SettingsStore.ParseLanguage("""{ "language": "pt" }"""), "saved pt");
+            Equal(AppLanguage.Korean, LanguageDetector.Detect(0x0412, CultureInfo.InvariantCulture), "ko-KR id");
+            Equal(AppLanguage.Korean, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("ko-KR")), "ko fallback");
+            Equal("ko", AppLanguage.Korean.Code(), "ko code");
+            Equal("한국어", AppLanguage.Korean.DisplayName(), "ko display");
+            Equal(AppLanguage.Korean, AppLanguageExtensions.ParseCode("ko"), "parse ko");
+            Equal(AppLanguage.Korean, AppLanguageExtensions.ParseCode("ko-KR"), "parse ko-KR");
+            Equal(AppLanguage.Korean, SettingsStore.ParseLanguage("""{ "language": "ko" }"""), "saved ko");
+        });
+
+        Test("表示倍率（許可値・循環・上下限・設定値）", () =>
+        {
+            Equal(100, UiScale.Normalize(100), "100");
+            Equal(200, UiScale.Normalize(200), "200");
+            Equal(100, UiScale.Normalize(175), "unknown -> 100");
+            Equal(100, UiScale.Parse(null), "null -> 100");
+            Equal(150, UiScale.Parse("150%"), "parse 150%");
+            Equal(125, UiScale.Next(100), "next 100");
+            Equal(100, UiScale.Next(200), "next wraps");
+            Equal(200, UiScale.StepUp(200), "step up stops at max");
+            Equal(100, UiScale.StepDown(100), "step down stops at min");
+            Equal(150, SettingsStore.ParseUiScalePercent("""{ "uiScale": "150" }"""), "saved scale");
+            Equal(100, SettingsStore.ParseUiScalePercent("{}"), "no scale -> 100");
+        });
+
+        Test("表示倍率（論理サイズで覚えて倍率を戻すと元の大きさ）", () =>
+        {
+            // 既定 1016x739（枠込み外寸）→ 200% → 100% で正確に戻る。
+            var (logicalWidth, logicalHeight) = UiScale.ToLogical(1016, 739, 100);
+            Equal((2032, 1478),
+                UiScale.ToActual(logicalWidth, logicalHeight, 200, 1520, 1080, 3840, 2160),
+                "100 -> 200");
+            Equal((1016, 739),
+                UiScale.ToActual(logicalWidth, logicalHeight, 100, 760, 540, 1920, 1080),
+                "200 -> 100 restores");
+
+            // 200% で作業領域にクランプされても論理サイズは保持され、
+            // 100% に戻すとクランプ前の大きさに戻る（比率リサイズだと
+            // クランプ分だけ縮んだままになる不具合の回帰テスト）。
+            Equal((1920, 1080),
+                UiScale.ToActual(logicalWidth, logicalHeight, 200, 1520, 1080, 1920, 1080),
+                "200 clamped to working area");
+            Equal((1016, 739),
+                UiScale.ToActual(logicalWidth, logicalHeight, 100, 760, 540, 1920, 1080),
+                "clamp does not shrink logical size");
+
+            // 手動リサイズした大きさはどの倍率でも論理サイズとして保持される。
+            var (resizedWidth, resizedHeight) = UiScale.ToLogical(1800, 1200, 150);
+            Equal((1200, 800),
+                UiScale.ToActual(resizedWidth, resizedHeight, 100, 760, 540, 1920, 1080),
+                "manual resize at 150 -> 100");
+            Equal((1800, 1200),
+                UiScale.ToActual(resizedWidth, resizedHeight, 150, 1140, 810, 2560, 1440),
+                "manual resize roundtrip at 150");
+
+            // 最小サイズ（倍率適用済み）より小さくはならない。
+            Equal((1520, 1080),
+                UiScale.ToActual(760, 540, 200, 1520, 1080, 3840, 2160),
+                "minimum size scaled");
+        });
+
+        Test("表示倍率（本文は寸法だけでなくフォントも拡大する）", () =>
+        {
+            // Control.Scale はフォントを拡大しない。本文を寸法だけ拡大すると
+            // 文字が 100% のまま相対的に小さく見える（200% で顕著だった）ため、
+            // WizardPage は Theme.ScaleBodyControl 経由で拡大し、その中で
+            // ツリー全体のフォントと ComboBox.ItemHeight も拡大すること。
+            var root = FindRepoRoot();
+            NotNull(root, "repository root");
+            var wizardPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "WizardPage.cs"));
+            True(wizardPage.Contains("Theme.ScaleBodyControl(control)", StringComparison.Ordinal),
+                "body scaled via ScaleBodyControl");
+            False(wizardPage.Contains("control.Scale(", StringComparison.Ordinal),
+                "no bare Control.Scale in WizardPage");
+            var theme = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Theme.cs"));
+            True(theme.Contains("font.Size * factor", StringComparison.Ordinal),
+                "font size scaled");
+            True(theme.Contains("combo.ItemHeight", StringComparison.Ordinal),
+                "combo item height scaled");
         });
 
         Test("exFAT 選択肢の順番と公開名・バージョン", () =>
         {
-            foreach (var table in new[] { Strings.Ja, Strings.En, Strings.Es, Strings.Zh })
+            foreach (var table in new[] { Strings.Ja, Strings.En, Strings.Es, Strings.Zh, Strings.Pt, Strings.Ko })
             {
                 var body = table["exfat.step3.body"];
                 True(body.Contains("[A] Install exFAT / Firmware from SD (100% offline)", StringComparison.Ordinal), "step A");
@@ -151,7 +240,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v0.1.1-pre", AppVersion.Display, "version display");
+            Equal("v0.2-pre", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -2327,7 +2416,48 @@ internal static class Program
             False(PlacementRoutes.CanUnplugEsp32AfterInstall(PlacementRoute.Ftp), "ftp keep powered");
             True(PlacementRoutes.CanAdvanceExFatSdRoute(installerPlaced: true, skipped: false), "placed advances");
             False(PlacementRoutes.CanAdvanceExFatSdRoute(installerPlaced: false, skipped: false), "not placed waits");
-            True(PlacementRoutes.CanAdvanceExFatSdRoute(installerPlaced: false, skipped: true), "skip advances");
+            True(PlacementRoutes.CanAdvanceExFatSdRoute(installerPlaced: false, skipped: true), "enable unchecked advances");
+        });
+
+        Test("6 exFATファイル / 5 SD準備のゲーティング（記録だけでは進めない）", () =>
+        {
+            // 6: 有効化オン + カード実地確認が揃ったときだけ進める
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: true), "card complete advances");
+            False(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: false), "record only waits");
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: false, cardComplete: false), "disabled advances");
+            // 5: カード確認 or 手動チェック、かつ配置済み or バージョン手動チェック
+            True(PlacementRoutes.CanAdvanceSdPreparation(true, false, true, false), "card + installed");
+            True(PlacementRoutes.CanAdvanceSdPreparation(true, false, false, true), "card + manual version");
+            False(PlacementRoutes.CanAdvanceSdPreparation(true, false, false, false), "card only waits for version");
+            True(PlacementRoutes.CanAdvanceSdPreparation(false, true, false, true), "manual both");
+            False(PlacementRoutes.CanAdvanceSdPreparation(false, false, true, true), "no placement evidence waits");
+            False(PlacementRoutes.CanAdvanceSdPreparation(false, true, false, false), "manual placed only waits");
+        });
+
+        Test("kaiHEN カード実地確認（必須ファイルの有無）", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var empty = KaihenCardCheck.CheckCard(dir);
+                False(empty.Complete, "empty card incomplete");
+                Equal(KaihenPackage.RequiredFiles.Count, empty.MissingFiles.Count, "all missing");
+                foreach (var relative in KaihenPackage.RequiredFiles)
+                {
+                    var full = Path.Combine(dir, relative.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                    File.WriteAllText(full, "x");
+                }
+
+                True(KaihenCardCheck.CheckCard(dir).Complete, "all present complete");
+                File.WriteAllText(Path.Combine(dir, "hbmenu.nro"), string.Empty);
+                False(KaihenCardCheck.CheckCard(dir).Complete, "empty file incomplete");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         });
 
         Test("追加配置計画（.nro のみ・重複と欠落で停止・exFAT 配置先）", () =>
@@ -2480,9 +2610,9 @@ internal static class Program
             True(Strings.En["sd.exfat.selected"].StartsWith("✓"), "en exfat selected check");
         });
 
-        Section("exFAT 付随ファイル（S5 配置）");
+        Section("exFAT ファイル/フォルダ（S5 配置）");
 
-        Test("付随ファイルのチェックと計画（不足明示・.nca 数・配置先）", () =>
+        Test("ファイル/フォルダのチェックと計画（不足明示・.nca 数・配置先）", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
@@ -2529,7 +2659,7 @@ internal static class Program
                     "nx2 dest");
                 True(full.TotalBytes > 0, "full bytes");
 
-                // インストーラーだけ（付随ファイル未選択）も計画でき、不足が残る。
+                // インストーラーだけ（ファイル/フォルダ未選択）も計画でき、不足が残る。
                 var none = ExFatCompanions.TryPlan(
                     new Dictionary<ExFatCompanionKind, string?>(), out var noneError);
                 NotNull(none, "none plan: " + noneError.Key);
@@ -2552,7 +2682,7 @@ internal static class Program
             }
         });
 
-        Test("付随ファイルのパスと配置記録を設定に保存・復元できる", () =>
+        Test("ファイル/フォルダのパスと配置記録を設定に保存・復元できる", () =>
         {
             var path = TempPath();
             try
@@ -2592,7 +2722,7 @@ internal static class Program
             }
         });
 
-        Test("自動ダウンロード失敗→手動選択→配置で記録が残る（付随ファイル込み・既存退避）", () =>
+        Test("自動ダウンロード失敗→手動選択→配置で記録が残る（ファイル/フォルダ込み・既存退避）", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
             var target = Path.Combine(dir, "sd");
@@ -2698,7 +2828,7 @@ internal static class Program
             }
         });
 
-        Test("文言: 付随ファイル配置・未配置プロンプト・経路別送信文言（ja/en）", () =>
+        Test("文言: ファイル/フォルダ配置・未配置プロンプト・経路別送信文言（ja/en）", () =>
         {
             True(Strings.Ja["sd.companion.note"].Contains("この画面で選んで一緒に配置"), "ja companion at s5");
             True(Strings.Ja["sd.companion.prodkeys.warn"].Contains("平文"), "ja prod.keys plaintext");
@@ -2706,10 +2836,10 @@ internal static class Program
             True(Strings.Ja["sd.exfat.selectedNotPlaced"].Contains("配置を再実行"), "ja selected not placed");
             True(Strings.Ja["sd.exfat.selectedNotPlaced"].Contains("選択しただけでは配置されません"),
                 "ja selection alone");
-            True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("「ファイルを選ぶ」でダウンロード済み AIO フォルダ内の nx2-exfat-installer.nro を選ぶ"),
+            True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("「参照…」でダウンロード済み AIO フォルダ内の nx2-exfat-installer.nro を選ぶ"),
                 "ja s8 manual pick step");
-            True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("配置を再実行"), "ja s8 rerun step");
-            True(Strings.Ja["exfat.route.sd.companionMissing"].Contains("5 SD準備"), "ja s8 companion back to s5");
+            True(Strings.Ja["exfat.route.sd.notPlaced"].Contains("カード上の状態表示"), "ja s9 card check step");
+            True(Strings.Ja["exfat.route.sd.companionMissing"].Contains("6 exFATファイル"), "ja s9 companion back to exfat files");
             // SD 経由の文言に FTP 前提の「送信」を残さない。
             foreach (var key in new[]
                      {
@@ -2732,6 +2862,187 @@ internal static class Program
             False(Strings.En["exfat.step1.body.sd"].Contains("After sending"), "en step1 sd");
             True(Strings.En["sd.companion.prodkeys.warn"].Contains("plaintext"), "en prod.keys plaintext");
             True(Strings.En["sd.exfat.selectedNotPlaced"].Contains("not placed"), "en selected not placed");
+        });
+
+
+        Section("6 exFATファイル（専用ページの配置・実地確認）");
+
+        Test("カード実地確認: フォルダが無い・二重フォルダは「無い」と判定する", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
+            var target = Path.Combine(dir, "sd");
+            Directory.CreateDirectory(target);
+            try
+            {
+                // 何も無いカード（Narciso さんの状態: フォルダ自体が無い）。
+                var empty = ExFatFilesInstaller.CheckCard(target);
+                False(empty.InstallerPresent, "empty installer");
+                Equal(3, empty.MissingCompanions.Count, "empty missing all");
+                False(empty.Complete, "empty not complete");
+
+                // NX2_23_0_1 が二重フォルダ（直下に .cnmt/.nca が無い）。
+                var nested = Path.Combine(
+                    target, "switch", "nx2-exfat-installer", "firmwares", "NX2_23_0_1", "NX2_23_0_1");
+                Directory.CreateDirectory(nested);
+                File.WriteAllText(Path.Combine(nested, "x.cnmt"), "c");
+                File.WriteAllText(Path.Combine(nested, "x.nca"), "n");
+                var nestedStatus = ExFatFilesInstaller.CheckCard(target);
+                True(nestedStatus.MissingCompanions.Contains(ExFatCompanionKind.Nx2Firmware),
+                    "nested nx2 folder counts as missing");
+
+                // 正しいレイアウトなら揃っていると判定する。
+                var baseDir = Path.Combine(target, "switch", "nx2-exfat-installer");
+                File.WriteAllText(Path.Combine(baseDir, "nx2-exfat-installer.nro"), "installer");
+                File.WriteAllText(Path.Combine(baseDir, "prod.keys"), "keys");
+                Directory.CreateDirectory(Path.Combine(baseDir, "nx1_fw"));
+                File.WriteAllText(Path.Combine(baseDir, "nx1_fw", "a.nca"), "a");
+                var nx2Dir = Path.Combine(baseDir, "firmwares", "NX2_23_0_1");
+                File.WriteAllText(Path.Combine(nx2Dir, "y.cnmt"), "c");
+                File.WriteAllText(Path.Combine(nx2Dir, "y.nca"), "n");
+                var full = ExFatFilesInstaller.CheckCard(target);
+                True(full.InstallerPresent, "full installer");
+                Equal(0, full.MissingCompanions.Count, "full missing none");
+                True(full.Complete, "full complete");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        });
+
+        Test("exFAT 専用配置: 配置後にカードを読み直して検証し、既存は退避する", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
+            var target = Path.Combine(dir, "sd");
+            Directory.CreateDirectory(Path.Combine(target, "switch", "nx2-exfat-installer"));
+            File.WriteAllText(Path.Combine(
+                target, "switch", "nx2-exfat-installer", "nx2-exfat-installer.nro"), "old");
+            try
+            {
+                var installer = Path.Combine(dir, "nx2-exfat-installer.nro");
+                File.WriteAllText(installer, "new-installer");
+                var keys = Path.Combine(dir, "prod.keys");
+                File.WriteAllText(keys, "synthetic-keys");
+                var nx1 = Path.Combine(dir, "nx1dump");
+                Directory.CreateDirectory(nx1);
+                File.WriteAllText(Path.Combine(nx1, "a.nca"), "aaaa");
+                var nx2 = Path.Combine(dir, "sw2_2301");
+                Directory.CreateDirectory(nx2);
+                File.WriteAllText(Path.Combine(nx2, "x.cnmt"), "cccc");
+                File.WriteAllText(Path.Combine(nx2, "x.nca"), "xxxx");
+
+                var companions = ExFatCompanions.TryPlan(
+                    new Dictionary<ExFatCompanionKind, string?>
+                    {
+                        [ExFatCompanionKind.ProdKeys] = keys,
+                        [ExFatCompanionKind.Nx1Firmware] = nx1,
+                        [ExFatCompanionKind.Nx2Firmware] = nx2,
+                    },
+                    out var companionError);
+                NotNull(companions, "companions: " + companionError.Key);
+
+                var progress = new List<int>();
+                var result = ExFatFilesInstaller.Install(
+                    target, installer, companions!,
+                    new DateTime(2026, 12, 11, 8, 0, 0),
+                    progress.Add, null, CancellationToken.None);
+                True(result.Ok, "exfat files install ok: " + result.Message.Key);
+                True(result.StatusAfter.Complete, "verified complete on card");
+                True(progress.Count > 0 && progress[^1] == 100, "progress 100");
+                Equal(
+                    "new-installer",
+                    File.ReadAllText(Path.Combine(
+                        target, "switch", "nx2-exfat-installer", "nx2-exfat-installer.nro")),
+                    "installer replaced");
+                True(Directory.EnumerateFiles(
+                    Path.Combine(target, "switch", "nx2-exfat-installer"),
+                    "nx2-exfat-installer.nro.bak-*").Any(), "old installer moved aside");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        });
+
+        Test("配置記録: SD 配置と exFAT 配置は互いに消し合わない", () =>
+        {
+            try
+            {
+                PlacementSession.ClearPlaced();
+                PlacementSession.MarkSdFilesPlaced(["switch/tool.nro"]);
+                PlacementSession.MarkExFatPlaced(
+                    true, [ExFatCompanionKind.ProdKeys]);
+                Equal(1, PlacementSession.PlacedFiles.Count, "sd files kept");
+                True(PlacementSession.ExFatInstallerPlaced, "exfat kept");
+
+                // 「5 SD card」の選択変更は exFAT 記録を消さない。
+                PlacementSession.InvalidateSdFilesPlaced();
+                Equal(0, PlacementSession.PlacedFiles.Count, "sd files cleared");
+                True(PlacementSession.ExFatInstallerPlaced, "exfat survives sd invalidate");
+                Equal(1, PlacementSession.PlacedCompanions.Count, "companions survive");
+
+                // 「6 exFATファイル」の選択変更は SD 記録を消さない。
+                PlacementSession.MarkSdFilesPlaced(["switch/tool.nro"]);
+                PlacementSession.InvalidateExFatPlaced();
+                False(PlacementSession.ExFatInstallerPlaced, "exfat cleared");
+                Equal(1, PlacementSession.PlacedFiles.Count, "sd survives exfat invalidate");
+            }
+            finally
+            {
+                PlacementSession.ClearPlaced();
+            }
+        });
+
+        Test("ページ構成: exFATファイルは SD準備と導入の間（全10ページ）", () =>
+        {
+            var root = FindRepoRoot();
+            NotNull(root, "repo root");
+            var mainForm = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "MainForm.cs"));
+            var order = new[]
+            {
+                "DisclaimerPage", "PreparationPage", "FirmwarePage", "ConsoleSettingsPage",
+                "SdPreparationPage", "ExFatFilesPage", "AutoloaderPage", "AppsPage",
+                "ExFatPage", "FinishPage",
+            };
+            var lastIndex = -1;
+            foreach (var page in order)
+            {
+                var index = mainForm.IndexOf($"new {page}(", StringComparison.Ordinal);
+                True(index > lastIndex, $"page order: {page}");
+                lastIndex = index;
+            }
+
+            // 「5 SD card」ページに exFAT 選択 UI が残っていない。
+            var sdPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "SdPreparationPage.cs"));
+            False(sdPage.Contains("ExFatCompanionPicker", StringComparison.Ordinal),
+                "sd page has no companion picker");
+            False(sdPage.Contains("sd.exfat.check", StringComparison.Ordinal),
+                "sd page has no exfat checkbox");
+            True(Strings.Ja.ContainsKey("chip.exfatFiles"), "ja chip exfat files");
+            True(Strings.En.ContainsKey("exfatfiles.title"), "en exfat files title");
+
+            // 「6 exFATファイル」は上部「exFATを有効化する」チェックで制御する:
+            // チェック済み＝選択可・配置完了まで進めない、外す＝グレーアウト・進める。
+            // 下部の旧スキップチェックは無い。
+            var filesPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "ExFatFilesPage.cs"));
+            True(filesPage.Contains("exfatfiles.enable", StringComparison.Ordinal),
+                "enable checkbox at top");
+            False(filesPage.Contains("exfatfiles.skip", StringComparison.Ordinal),
+                "no bottom skip checkbox");
+            True(filesPage.Contains("CanAdvanceExFatFilesPage(_enabled", StringComparison.Ordinal),
+                "unchecked advances, checked waits for on-card verification");
+            // 判定そのもの: オフなら進める、オンはカード実地確認が揃ったときだけ。
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: false, cardComplete: false),
+                "disabled advances");
+            False(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: false),
+                "enabled waits until card complete");
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: true),
+                "enabled advances when card complete");
+            True(Strings.Ja.ContainsKey("exfatfiles.enable"), "ja enable key");
+            False(Strings.Ja.ContainsKey("exfatfiles.skip"), "ja skip key removed");
         });
 
         return Summarize();

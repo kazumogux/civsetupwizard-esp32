@@ -7,8 +7,8 @@ namespace CivSetup.Core.Placement;
 /// <summary>
 /// ソフト（.nro）と exFAT インストーラーの配置経路。
 /// 本体はオフライン前提のため、既定は SD カード経由
-/// （SD が PC に挿さっている S5 で kaiHEN と一緒に /switch/ へ配置）。
-/// FTP 経由は kaiHEN 起動後に S7 / S8 で送信する従来方式で、
+/// （SD が PC に挿さっている「5 SD card」〜「6 exFATファイル」で /switch/ へ配置）。
+/// FTP 経由は kaiHEN 起動後に「8 アプリ」/「9 exFAT」で送信する従来方式で、
 /// N-Hole（本体と PC の両方を接続）か家の LAN（90DNS）が前提になる。
 /// </summary>
 public enum PlacementRoute
@@ -46,16 +46,41 @@ public static class PlacementRoutes
         route == PlacementRoute.SdCard;
 
     /// <summary>
-    /// S8（exFAT）で次へ進めるか。
-    /// SD 経由はインストーラーを S5 で配置済みか、飛ばす場合だけ進める。
+    /// 「9 exFAT」で次へ進めるか。
+    /// SD 経由はインストーラーを「6 exFATファイル」で配置済みか、飛ばす場合だけ進める。
     /// FTP 経由は従来どおり送信完了か飛ばす場合（判定は ExFatPlan 側）。
     /// </summary>
     public static bool CanAdvanceExFatSdRoute(bool installerPlaced, bool skipped) =>
         installerPlaced || skipped;
+
+    /// <summary>
+    /// 「6 exFATファイル」で次へ進めるか。「exFATを有効化する」が
+    /// チェックされている場合は、選択中カードを読み直した実地確認で
+    /// ファイル一式が揃っているときだけ進める（前回の配置記録だけでは
+    /// 進めない。別カード・空カードに差し替わっている可能性があるため）。
+    /// チェックを外した場合はそのまま進める。
+    /// </summary>
+    public static bool CanAdvanceExFatFilesPage(bool enabled, bool cardComplete) =>
+        !enabled || cardComplete;
+
+    /// <summary>
+    /// 「5 SD準備」で次へ進めるか。kaiHEN 配置の確認は、選択中カードの
+    /// 実地確認で必須ファイルが揃っているか、ユーザーがこのセッションで
+    /// 手動確認チェックを入れた場合だけ満たす。バージョン確認は、
+    /// このセッションで配置した（同梱版を置いた）か手動チェックで満たす。
+    /// 前回の記録や自動で入ったチェックだけでは進めない。
+    /// </summary>
+    public static bool CanAdvanceSdPreparation(
+        bool cardKaihenComplete,
+        bool manualPlacedCheck,
+        bool installedThisSession,
+        bool manualVersionCheck) =>
+        (cardKaihenComplete || manualPlacedCheck) &&
+        (installedThisSession || manualVersionCheck);
 }
 
 /// <summary>
-/// ウィザード内で共有する配置経路と、S5 で SD に配置したファイルの記録。
+/// ウィザード内で共有する配置経路と、SD に配置したファイルの記録。
 /// 経路の永続化は SettingsStore が行い、ここは実行中の状態だけを持つ。
 /// </summary>
 public static class PlacementSession
@@ -68,7 +93,7 @@ public static class PlacementSession
 
     public static bool IsSdRoute => Route == PlacementRoute.SdCard;
 
-    /// <summary>S5 で SD の /switch/ に配置したファイル名（配置順）。</summary>
+    /// <summary>「5 SD card」で SD の /switch/ に配置したファイル名（配置順）。</summary>
     public static IReadOnlyList<string> PlacedFiles
     {
         get
@@ -80,10 +105,10 @@ public static class PlacementSession
         }
     }
 
-    /// <summary>exFAT インストーラーを S5 で配置済みか。</summary>
+    /// <summary>exFAT インストーラーを「6 exFATファイル」で配置済みか。</summary>
     public static bool ExFatInstallerPlaced { get; private set; }
 
-    /// <summary>S5 で配置済みの付随ファイル種別（prod.keys / nx1_fw/ / firmwares/）。</summary>
+    /// <summary>「6 exFATファイル」で配置済みの付随ファイル種別（prod.keys / nx1_fw/ / firmwares/）。</summary>
     public static IReadOnlyList<ExFatCompanionKind> PlacedCompanions
     {
         get
@@ -101,7 +126,7 @@ public static class PlacementSession
 
     public static void SetRoute(PlacementRoute route) => Route = route;
 
-    /// <summary>S5 の配置結果を記録する（再配置時は置き換える）。</summary>
+    /// <summary>配置結果をまとめて記録する（設定復元用。再配置時は置き換える）。</summary>
     public static void MarkPlaced(
         IEnumerable<string> fileNames,
         bool exFatInstallerPlaced,
@@ -131,6 +156,67 @@ public static class PlacementSession
                     }
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// 「5 SD card」の配置結果だけを記録する（exFAT の記録は消さない）。
+    /// exFAT ファイルは「6 exFATファイル」で別に配置するため、互いに独立させる。
+    /// </summary>
+    public static void MarkSdFilesPlaced(IEnumerable<string> fileNames)
+    {
+        lock (Gate)
+        {
+            Placed.Clear();
+            foreach (var name in fileNames)
+            {
+                if (!string.IsNullOrWhiteSpace(name) &&
+                    !Placed.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    Placed.Add(name);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 「6 exFATファイル」の配置結果だけを記録する（SD 配置の記録は消さない）。
+    /// カード実地確認（ExFatFilesInstaller.CheckCard）の結果をそのまま渡す想定。
+    /// </summary>
+    public static void MarkExFatPlaced(
+        bool exFatInstallerPlaced,
+        IEnumerable<ExFatCompanionKind> placedCompanions)
+    {
+        lock (Gate)
+        {
+            ExFatInstallerPlaced = exFatInstallerPlaced;
+            Companions.Clear();
+            foreach (var kind in placedCompanions)
+            {
+                if (!Companions.Contains(kind))
+                {
+                    Companions.Add(kind);
+                }
+            }
+        }
+    }
+
+    /// <summary>「5 SD card」の選択変更で、その配置記録だけを無効化する。</summary>
+    public static void InvalidateSdFilesPlaced()
+    {
+        lock (Gate)
+        {
+            Placed.Clear();
+        }
+    }
+
+    /// <summary>「6 exFATファイル」の選択変更で、その配置記録だけを無効化する。</summary>
+    public static void InvalidateExFatPlaced()
+    {
+        lock (Gate)
+        {
+            Companions.Clear();
+            ExFatInstallerPlaced = false;
         }
     }
 
@@ -166,7 +252,7 @@ public sealed record SdExtraFile(string SourcePath, string FileName, long Size, 
 }
 
 /// <summary>
-/// S5 で一緒に配置する追加ファイル（選んだソフト＋exFAT インストーラー）の計画。
+/// SD へ一緒に配置する追加ファイル（選んだソフト＋exFAT インストーラー）の計画。
 /// ファイル名の安全化・重複・存在・サイズ上限をここで判定する純粋ロジック。
 /// </summary>
 public static class SdExtraPlan
