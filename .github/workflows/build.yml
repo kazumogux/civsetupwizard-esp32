@@ -1,0 +1,56 @@
+# CivSetupWizard - ESP32 CI: build + tests + publish artifacts on every push.
+#
+# No binary files are required: since 1.7.0 the Civ-Autoloader firmware is
+# selected by the user from the official release, not bundled.
+#
+# Never add prod.keys, keys blobs, Civ-Autoloader firmware images, kaiHEN,
+# Switch firmware dumps, or nx2-exfat-installer.nro to this repo or to CI
+# secrets: the build does not need them.
+
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build
+        run: dotnet build src/CivSetupWizard/CivSetupWizard.csproj -c Release
+
+      - name: Test
+        run: dotnet run --project tests/CivSetup.Core.Tests/CivSetup.Core.Tests.csproj -c Release
+
+      - name: Publish lightweight
+        run: >
+          dotnet publish src/CivSetupWizard/CivSetupWizard.csproj -c Release
+          -r win-x64 --self-contained false
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish/lightweight
+
+      - name: Publish self-contained
+        run: >
+          dotnet publish src/CivSetupWizard/CivSetupWizard.csproj -c Release
+          -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish/selfcontained
+
+      - name: Upload lightweight artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CivSetupWizard-ESP32-win-x64
+          path: publish/lightweight
+
+      - name: Upload self-contained artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CivSetupWizard-ESP32-win-x64-selfcontained
+          path: publish/selfcontained
