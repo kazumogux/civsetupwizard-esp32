@@ -19,6 +19,12 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 - 界面语言：**日本語 / English / Español / 中文 / Português / 한국어**（按 Windows 显示语言自动
   检测，可在应用内切换）
 
+## 截图
+
+<img src="docs/screenshots/zh-1.png" alt="1 注意事项" width="49%"> <img src="docs/screenshots/zh-3.png" alt="3 烧录" width="49%">
+
+<img src="docs/screenshots/zh-5.png" alt="5 SD 卡" width="49%"> <img src="docs/screenshots/zh-10.png" alt="10 Express" width="49%">
+
 ## ⚠️ 请先阅读
 
 - **仅支持 Nintendo Switch 2 系统版本 23.0.1**，其他版本无法使用。

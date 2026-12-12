@@ -15,6 +15,12 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 
 ---
 
+## スクリーンショット
+
+<img src="docs/screenshots/ja-1.png" alt="1 注意事項" width="49%"> <img src="docs/screenshots/ja-3.png" alt="3 書き込み" width="49%">
+
+<img src="docs/screenshots/ja-5.png" alt="5 SD準備" width="49%"> <img src="docs/screenshots/ja-10.png" alt="10 Express" width="49%">
+
 ## ⚠️ 必ずお読みください
 
 - 本ツールは **Nintendo Switch 2 本体バージョン 23.0.1 専用** です。他のバージョンでは動作しません。

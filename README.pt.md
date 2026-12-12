@@ -23,6 +23,12 @@ instalação de homebrew (.nro) e ativação opcional do exFAT.
 > Nota: esta tradução é automática (machine translation) e ainda não foi
 > revisada por um falante nativo. Correções são bem-vindas.
 
+## Capturas de tela
+
+<img src="docs/screenshots/pt-1.png" alt="1 Leia antes" width="49%"> <img src="docs/screenshots/pt-3.png" alt="3 Gravar" width="49%">
+
+<img src="docs/screenshots/pt-5.png" alt="5 SD card" width="49%"> <img src="docs/screenshots/pt-10.png" alt="10 Express" width="49%">
+
 ## ⚠️ Leia isto primeiro
 
 - **Somente Nintendo Switch 2 na versão de sistema 23.0.1.** Não funciona em

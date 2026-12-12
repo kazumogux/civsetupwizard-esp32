@@ -21,6 +21,12 @@ los modelos exclusivos de Japón no importan), instalación de software casero
 - Idioma de la interfaz: **日本語 / English / Español / 中文 / Português / 한국어** (se detecta del
   idioma de Windows y se puede cambiar en la aplicación)
 
+## Capturas de pantalla
+
+<img src="docs/screenshots/es-1.png" alt="1 Léeme" width="49%"> <img src="docs/screenshots/es-3.png" alt="3 Grabar" width="49%">
+
+<img src="docs/screenshots/es-5.png" alt="5 Tarjeta SD" width="49%"> <img src="docs/screenshots/es-10.png" alt="10 Express" width="49%">
+
 ## ⚠️ Lee esto primero
 
 - **Solo para Nintendo Switch 2 con la versión del sistema 23.0.1.** No

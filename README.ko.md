@@ -19,6 +19,12 @@ COM으로 ESP32-S3 N16R8에 Civ-Autoloader 쓰기, 본체 설정, SD 카드 준�
 - UI 언어: **日本語 / English / Español / 中文 / Português / 한국어** (Windows
   표시 언어에서 자동 감지, 앱에서 전환 가능)
 
+## 스크린샷
+
+<img src="docs/screenshots/ko-1.png" alt="1 먼저 읽기" width="49%"> <img src="docs/screenshots/ko-3.png" alt="3 쓰기" width="49%">
+
+<img src="docs/screenshots/ko-5.png" alt="5 SD 카드" width="49%"> <img src="docs/screenshots/ko-10.png" alt="10 Express" width="49%">
+
 ## ⚠️ 먼저 읽어 주세요
 
 - **Nintendo Switch 2 시스템 버전 23.0.1 전용입니다.** 다른 버전에서는

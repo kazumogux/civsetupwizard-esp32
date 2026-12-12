@@ -20,6 +20,12 @@ homebrew software (.nro), and optional exFAT activation.
 - UI language: **Japanese / English / Español / 中文 / Português / 한국어** (auto-detected from your
   Windows display language, switchable in the app)
 
+## Screenshots
+
+<img src="docs/screenshots/en-1.png" alt="1 Read me" width="49%"> <img src="docs/screenshots/en-3.png" alt="3 Flash" width="49%">
+
+<img src="docs/screenshots/en-5.png" alt="5 SD card" width="49%"> <img src="docs/screenshots/en-10.png" alt="10 Express" width="49%">
+
 ## ⚠️ Read this first
 
 - **Nintendo Switch 2 system version 23.0.1 only.** It will not work on other versions.
