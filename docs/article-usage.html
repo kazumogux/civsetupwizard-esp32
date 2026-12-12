@@ -1,7 +1,7 @@
-<!-- CivSetupWizard - ESP32 v0.2-pre 使い方記事 / WordPress の「カスタム HTML」ブロックにそのまま貼れます -->
-<!-- 画像は step-1.png 〜 step-10.png を同じ名前でメディアに上げると、そのまま表示されます（src はアップロード後に WordPress 側で置き換わります） -->
+<!-- CivSetupWizard - ESP32 v0.2.1 使い方記事 / WordPress の「カスタム HTML」ブロックにそのまま貼れます -->
+<!-- 画像は step-1.png 〜 step-11.png を同じ名前でメディアに上げると、そのまま表示されます（src はアップロード後に WordPress 側で置き換わります） -->
 
-<p>CivSetupWizard - ESP32（v0.2-pre）は、Nintendo Switch 2（本体バージョン 23.0.1）に自作ソフトを動かす環境「kaiHEN」を入れるまでの手順を、1つのウィンドウにまとめた Windows 用の補助ツールです。</p>
+<p>CivSetupWizard - ESP32（v0.2.1）は、Nintendo Switch 2（本体バージョン 23.0.1）に自作ソフトを動かす環境「kaiHEN」を入れるまでの手順を、1つのウィンドウにまとめた Windows 用の補助ツールです。</p>
 
 <blockquote>
 <p><strong>ESP32-S3（16MB flash）ボードが必要です。PC だけで完結するツールではありません。</strong>ESP32 がゲームのワイヤレスロビーに参加してオートローダーセーブを入れます。</p>
@@ -123,7 +123,7 @@
 <p>microSD Express（exFAT）を使えるようにするために必要なファイル一式だけを、SD カードへ配置して確認する画面です。SD カード経由の場合のみここで配置します。FTP 経由を選んでいる場合はこの画面では何も配置せず、選択・送信は kaiHEN 起動後の STEP 9 で行うので、そのまま次へ進んでください。</p>
 
 <ol>
-<li>上部の「exFATを有効化する」にチェックを入れます。チェックを外すと選択欄がグレーアウトし、この工程を飛ばして次へ進めます（exFAT が不要な場合や、すでに有効化済みの場合）。</li>
+<li>上部で「exFATを有効化する」か「有効化しない／本体はexFAT有効化済み」のどちらかを選びます。後者を選ぶと選択欄がグレーアウトし、配置なしでそのまま次へ進めます。</li>
 <li>インストーラーとファイル/フォルダ（<code>prod.keys</code> / <code>nx1_fw/</code> / <code>firmwares/NX2_23_0_1/</code>）を、ラベル＋パス＋「参照…」の行でそれぞれ選びます。インストーラーは自動ダウンロードしません。自分でダウンロード・展開した AIO NX2 Local Updater v1.0.1 のフォルダ内 <code>SWITCH2_INSTALLER/SD_CARD/switch/nx2-exfat-installer.nro</code> をファイルとして選んでください。</li>
 <li>「カード上の現在の状態」に、カードの中身を実際に確認した結果が項目ごとに ○（ある）/ ×（無い）で表示されます。選んだだけでは配置されません。</li>
 <li>「exFATファイルをSDカードに配置」を押すと配置され、カードを読み直して ○/× が更新されます。ファイル/フォルダが不足したまま配置することもできますが、揃うまでインストーラーは実行できません。</li>
@@ -155,7 +155,7 @@
 
 <p>SD カード経由では STEP 5 で配置済みなので、この画面は案内だけを表示します。hbmenu から実行してください。</p>
 
-<p>FTP 経由では、kaiHEN / ounceshell が起動した状態で、ソフトの一覧から名前を選んで「入れる」を押すと、配布元の最新リリースから .nro を取得してキャッシュし、ounceshell の内蔵 FTP で <code>sdcard/switch</code> へ送ります。一覧に無いものは、手元の .nro ファイルを選んで送ることもできます。画面を開くと一覧は自動で 1 回更新されます（一覧取得は PC のネット接続のみで、Switch の IP は不要です）。</p>
+<p>FTP 経由では、kaiHEN / ounceshell が起動した状態で、ソフトの一覧から名前を選んで「入れる」を押すと、配布元の最新リリースから .nro を取得してキャッシュし、ounceshell の内蔵 FTP で <code>sdcard/switch</code> へ送ります。一覧に無いものは、手元の .nro ファイルを選んで送ることもできます。一覧は「5 SD準備」を開いたときに自動で 1 回更新されます（ここでは手動更新のみ。一覧取得は PC のネット接続のみで、Switch の IP は不要です）。</p>
 
 <p>接続先の Switch IP は画面で手入力します（ounceshell / hbmenu の画面で確認）。FTP の既定はポート 1337、ユーザー anonymous、パスワード空です。</p>
 
@@ -177,7 +177,13 @@
 
 <figure><img src="step-9.png" alt="exFAT を有効化する画面"><figcaption>STEP 9：インストーラーの配置・送信と本体側手順（任意）</figcaption></figure>
 
-<h2>STEP 10　完了 — 以後の起動方法</h2>
+<h2>STEP 10　Express カードへ再配置する（任意）</h2>
+
+<p>exFAT 有効化後に microSD Express（exFAT）へ切り替える場合、Express カードが空のままだと kaiHEN は起動しません。この画面で kaiHEN 一式・選んだソフト・exFAT ファイルを Express カードへまとめて再配置し、カードの中身を○/×で確認できます。フォーマットはしません（Express は exFAT のまま使います）。セットアップに使った microSD の中身をまるごと手動コピーしても同じです。exFAT を有効化していない場合はこの画面は使えません。</p>
+
+<figure><img src="step-10.png" alt="Express カードへ再配置する画面"><figcaption>STEP 10：Express カードへ再配置（任意）</figcaption></figure>
+
+<h2>STEP 11　完了 — 以後の起動方法</h2>
 
 <p>ここまで終われば、次回からは PC も ESP32-S3 も使わずに kaiHEN を起動できます。</p>
 
@@ -189,7 +195,7 @@
 
 <p>元に戻すときは、本体設定でそのユーザーの Civ VII セーブデータを削除してください。</p>
 
-<figure><img src="step-10.png" alt="完了画面"><figcaption>STEP 10：以後の起動方法</figcaption></figure>
+<figure><img src="step-11.png" alt="完了画面"><figcaption>STEP 11：以後の起動方法</figcaption></figure>
 
 <h2>うまくいかないときは</h2>
 

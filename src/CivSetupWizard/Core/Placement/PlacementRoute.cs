@@ -17,6 +17,25 @@ public enum PlacementRoute
     Ftp = 1,
 }
 
+/// <summary>
+/// 「6 exFATファイル」上部の二択（ラジオ）。未決定はページ未訪問の初期状態で、
+/// 「10 Express」へ直接来た場合の有効化済み確認に使う。
+/// </summary>
+public enum ExFatChoice
+{
+    /// <summary>まだ選んでいない（初期状態）。</summary>
+    Undecided = 0,
+
+    /// <summary>「exFATを有効化する」: 配置（SD）/送信（FTP）して「9 exFAT」で実行する。</summary>
+    Activate = 1,
+
+    /// <summary>
+    /// 「有効化しない／本体はexFAT有効化済み」: 配置不要でそのまま進める。
+    /// 有効化済みとして記録するので「10 Express」で確認チェックは要らない。
+    /// </summary>
+    SkipOrAlreadyActivated = 2,
+}
+
 public static class PlacementRoutes
 {
     /// <summary>未保存・不明な値のときの既定（オフラインで完結する SD 経由）。</summary>
@@ -54,14 +73,16 @@ public static class PlacementRoutes
         installerPlaced || skipped;
 
     /// <summary>
-    /// 「6 exFATファイル」で次へ進めるか。「exFATを有効化する」が
-    /// チェックされている場合は、選択中カードを読み直した実地確認で
+    /// 「6 exFATファイル」（SD経由）で次へ進めるか。
+    /// 「有効化しない／本体はexFAT有効化済み」なら配置不要でそのまま進める。
+    /// 「exFATを有効化する」場合は、選択中カードを読み直した実地確認で
     /// ファイル一式が揃っているときだけ進める（前回の配置記録だけでは
     /// 進めない。別カード・空カードに差し替わっている可能性があるため）。
-    /// チェックを外した場合はそのまま進める。
+    /// 未決定では進めない。
     /// </summary>
-    public static bool CanAdvanceExFatFilesPage(bool enabled, bool cardComplete) =>
-        !enabled || cardComplete;
+    public static bool CanAdvanceExFatFilesPage(ExFatChoice choice, bool cardComplete) =>
+        choice == ExFatChoice.SkipOrAlreadyActivated ||
+        (choice == ExFatChoice.Activate && cardComplete);
 
     /// <summary>
     /// 「5 SD準備」で次へ進めるか。kaiHEN 配置の確認は、選択中カードの
@@ -125,6 +146,55 @@ public static class PlacementSession
         ExFatCompanions.All.All(kind => PlacedCompanions.Contains(kind));
 
     public static void SetRoute(PlacementRoute route) => Route = route;
+
+    // ---- 「10 Express」再配置へ引き継ぐ選択内容 ----
+    // 配置記録（Placed 等）とは独立に、元ファイルの選択だけを保持する。
+
+    /// <summary>
+    /// 「6 exFATファイル」上部の二択（「9 exFAT」のスキップとも連動）。
+    /// 初期状態は未決定。「有効化しない／本体はexFAT有効化済み」は
+    /// 有効化済みとして扱い、「10 Express」で確認チェックを出さない。
+    /// </summary>
+    public static ExFatChoice ExFatChoice { get; private set; } = ExFatChoice.Undecided;
+
+    /// <summary>選んだ exFAT インストーラー .nro のパス（未選択なら null）。</summary>
+    public static string? ExFatInstallerPath { get; private set; }
+
+    /// <summary>「5 SD card」で選んだソフトの ID。</summary>
+    public static IReadOnlyList<string> SelectedAppIds { get; private set; } =
+        Array.Empty<string>();
+
+    /// <summary>「5 SD card」で選んだ手元の .nro のパス（未選択なら null）。</summary>
+    public static string? LocalNroPath { get; private set; }
+
+    /// <summary>Civ-Autoloader-S2.nro も一緒に配置するか。</summary>
+    public static bool IncludeS2 { get; private set; } = true;
+
+    public static void SetExFatChoice(ExFatChoice choice) => ExFatChoice = choice;
+
+    public static void SetExFatInstallerPath(string? path) =>
+        ExFatInstallerPath = string.IsNullOrWhiteSpace(path) ? null : path;
+
+    public static void SetSdSelections(
+        IEnumerable<string> selectedAppIds, string? localNroPath, bool includeS2)
+    {
+        SelectedAppIds = selectedAppIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        LocalNroPath = string.IsNullOrWhiteSpace(localNroPath) ? null : localNroPath;
+        IncludeS2 = includeS2;
+    }
+
+    /// <summary>再配置用の引き継ぎを初期状態に戻す（テスト・再実行用）。</summary>
+    public static void ResetExpressSources()
+    {
+        ExFatChoice = ExFatChoice.Undecided;
+        ExFatInstallerPath = null;
+        SelectedAppIds = Array.Empty<string>();
+        LocalNroPath = null;
+        IncludeS2 = true;
+    }
 
     /// <summary>配置結果をまとめて記録する（設定復元用。再配置時は置き換える）。</summary>
     public static void MarkPlaced(

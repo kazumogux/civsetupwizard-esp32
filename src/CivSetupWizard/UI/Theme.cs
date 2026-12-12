@@ -11,7 +11,12 @@ internal static class UiLayout
     // 基準値は 100% のときの寸法。表示倍率（Theme.ScalePercent）で拡大する。
     // 100% では従来とまったく同じ値になる。
     public static int WindowWidth => Theme.S(1000);
-    public static int WindowHeight => Theme.S(700);
+
+    // 起動直後の「1 注意事項」がスクロールなしで下まで（同意＋Express
+    // ショートカットの両チェックまで）見える高さ。700 では本文が数十 px
+    // あふれてスクロールバーが出ていた。小さい画面では MainForm が
+    // 作業領域にクランプするので、はみ出すことはない。
+    public static int WindowHeight => Theme.S(770);
 
     public static int TopBarHeight => Theme.S(64);
     public static int ChipsHeight => Theme.S(54);
@@ -199,6 +204,16 @@ internal static class Theme
     };
 
     public static CheckBox CheckBox(string text) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        Font = Body(9.8f),
+        ForeColor = Ink,
+        BackColor = Color.Transparent,
+        Cursor = Cursors.Hand,
+    };
+
+    public static RadioButton RadioButton(string text) => new()
     {
         Text = text,
         AutoSize = true,

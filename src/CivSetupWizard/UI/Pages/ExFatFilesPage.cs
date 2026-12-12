@@ -23,11 +23,14 @@ internal sealed class ExFatFilesPage : WizardPage
     private readonly SettingsStore _settings = SettingsStore.CreateDefault();
     private readonly ExFatCompanionPicker _companions = new();
     private string? _installerPath;
-    // 上部「exFATを有効化する」チェック。既定は有効（チェック済み）で、
-    // 外すと選択欄がグレーアウトして、そのまま次へ進める。
-    private bool _enabled = true;
+    // 上部の二択ラジオ。既定は「exFATを有効化する」。
+    // 「有効化しない／本体はexFAT有効化済み」を選ぶと選択欄が
+    // グレーアウトして、そのまま次へ進める。
+    private ExFatChoice _choice =
+        PlacementSession.ExFatChoice == ExFatChoice.SkipOrAlreadyActivated
+            ? ExFatChoice.SkipOrAlreadyActivated
+            : ExFatChoice.Activate;
     private bool _busy;
-    private bool _exFatConfirmed;
     private bool _showAllDrives;
     private int _progressValue;
     private Msg? _statusMessage;
@@ -52,16 +55,21 @@ internal sealed class ExFatFilesPage : WizardPage
 
     public override string DescriptionKey => "exfatfiles.desc";
 
-    // 進めるのは「有効化オフ」か、選択中カードの実地確認で一式が揃っているときだけ。
-    // 前回の配置記録（settings）だけでは進めない（別カードの可能性があるため）。
+    private bool _enabled => _choice == ExFatChoice.Activate;
+
+    // SD経由で進めるのは「有効化しない／有効化済み」か、選択中カードの
+    // 実地確認で一式が揃っているときだけ。前回の配置記録（settings）
+    // だけでは進めない（別カードの可能性があるため）。
+    // FTP経由はどちらでも進める（有効化する場合は「9 exFAT」で送信）。
     public override bool CanAdvance =>
         !PlacementSession.IsSdRoute ||
-        PlacementRoutes.CanAdvanceExFatFilesPage(_enabled, _cardStatus is { Complete: true });
+        PlacementRoutes.CanAdvanceExFatFilesPage(_choice, _cardStatus is { Complete: true });
 
-    /// <summary>フッタヒント用: 進める理由（カード確認済み / オフ）を出し分ける。</summary>
+    /// <summary>フッタヒント用: 進める理由（カード確認済み / 有効化しない）を出し分ける。</summary>
     public string AdvanceHintKey =>
         !_enabled ? "exfatfiles.hint.readySkipped"
-        : _cardStatus is { Complete: true } ? "exfatfiles.hint.readyOnCard"
+        : PlacementSession.IsSdRoute && _cardStatus is { Complete: true }
+            ? "exfatfiles.hint.readyOnCard"
         : CanAdvance ? "exfatfiles.hint.ready"
         : "exfatfiles.hint.wait";
 
@@ -69,6 +77,9 @@ internal sealed class ExFatFilesPage : WizardPage
 
     public override void OnEnter()
     {
+        // 既定の「exFATを有効化する」も含め、表示中の選択を記録する
+        // （「10 Express」の確認チェック要否に使う）。
+        PlacementSession.SetExFatChoice(_choice);
         if (!_busy && PlacementSession.IsSdRoute)
         {
             RescanDrives();
@@ -96,35 +107,32 @@ internal sealed class ExFatFilesPage : WizardPage
         ? DriveSafety.Evaluate(drive, SystemRoot, allowFixedDrive: _showAllDrives)
         : DriveVerdict.NotReady;
 
+    // 配置先は FAT32 カードが前提（有効化前は exFAT カードを本体が読めない）。
+    // 有効化済み本体向けの配置は「10 Express」で行うため、ここでは
+    // exFAT ドライブへの配置は許可しない（旧・下部の確認チェックは廃止）。
     private bool CanInstall =>
         _enabled && !_busy && SelectedDrive is not null &&
-        (SelectedVerdict == DriveVerdict.Ok ||
-         (SelectedVerdict == DriveVerdict.NeedsExFatConfirmation && _exFatConfirmed));
+        SelectedVerdict == DriveVerdict.Ok;
 
-    /// <summary>選択欄をグレーアウトするか（配置中、または有効化チェックが外れている）。</summary>
+    /// <summary>選択欄をグレーアウトするか（配置中、または「有効化しない／有効化済み」選択中）。</summary>
     private bool ControlsDisabled => _busy || !_enabled;
 
     protected override void BuildUi(StackLayout stack)
     {
+        AddChoiceRadios(stack);
+
         if (!PlacementSession.IsSdRoute)
         {
             // FTP 経由: ファイル選択・送信は「9 exFAT」で行う。ここは案内のみ。
-            stack.AddBody(L.T("exfatfiles.ftp.body"), 12);
-            stack.AddNotice(ExFatInstallerSource.SdLayout, 12);
+            stack.AddBody(
+                L.T(_enabled ? "exfatfiles.ftp.body" : "exfatfiles.ftp.skippedBody"), 12);
+            if (_enabled)
+            {
+                stack.AddNotice(ExFatInstallerSource.SdLayout, 12);
+            }
+
             return;
         }
-
-        var enableBox = Theme.CheckBox(L.T("exfatfiles.enable"));
-        enableBox.Font = Theme.Bold(11f);
-        enableBox.Checked = _enabled;
-        enableBox.Enabled = !_busy;
-        enableBox.CheckedChanged += (_, _) =>
-        {
-            _enabled = enableBox.Checked;
-            RaiseStateChanged();
-            ApplyLanguage();
-        };
-        stack.Add(enableBox, 26, 10);
 
         stack.AddBody(L.T("exfatfiles.body"), 10);
 
@@ -174,19 +182,6 @@ internal sealed class ExFatFilesPage : WizardPage
         var driveInfo = Theme.Label(DriveInfoText(), 8.9f, FontStyle.Regular, DriveInfoColor());
         stack.Add(driveInfo, Math.Max(20, StackLayout.Measure(driveInfo.Text, stack.Width, driveInfo.Font)), 8);
 
-        if (SelectedVerdict == DriveVerdict.NeedsExFatConfirmation)
-        {
-            var exFatBox = Theme.CheckBox(L.T("sd.drive.exfatCheck"));
-            exFatBox.Checked = _exFatConfirmed;
-            exFatBox.Enabled = !ControlsDisabled;
-            exFatBox.CheckedChanged += (_, _) =>
-            {
-                _exFatConfirmed = exFatBox.Checked;
-                UpdateInstallButton();
-            };
-            stack.Add(exFatBox, 26, 8);
-        }
-
         // --- カード上の実地確認（記録ではなくカードの中身） ---
         stack.AddSection(L.T("exfatfiles.card.heading"), 4);
         AddCardStatus(stack);
@@ -211,6 +206,7 @@ internal sealed class ExFatFilesPage : WizardPage
                 }
 
                 _installerPath = path;
+                PlacementSession.SetExFatInstallerPath(path);
                 InvalidateExFatPlacement();
                 ApplyLanguage();
             });
@@ -282,6 +278,45 @@ internal sealed class ExFatFilesPage : WizardPage
             _statusMessage is { } message ? L.Format(message) : string.Empty,
             9f, FontStyle.Regular, _statusMessage is null ? Theme.Muted : _statusColor);
         stack.Add(_statusLabel, Math.Max(22, StackLayout.Measure(_statusLabel.Text, stack.Width, _statusLabel.Font)), 12);
+    }
+
+    /// <summary>
+    /// 上部の二択ラジオ（どちらか一方だけ選択できる）。
+    /// 「有効化しない／本体はexFAT有効化済み」は配置不要でそのまま進め、
+    /// 有効化済みとして記録されるため「10 Express」で確認は要らない。
+    /// </summary>
+    private void AddChoiceRadios(StackLayout stack)
+    {
+        AddChoiceRadio(
+            stack, ExFatChoice.SkipOrAlreadyActivated,
+            "exfatfiles.choice.skipOrAlready", "exfatfiles.choice.skipDesc");
+        AddChoiceRadio(
+            stack, ExFatChoice.Activate,
+            "exfatfiles.enable", "exfatfiles.choice.activateDesc");
+        stack.Space(4);
+    }
+
+    private void AddChoiceRadio(
+        StackLayout stack, ExFatChoice choice, string titleKey, string descKey)
+    {
+        var radio = Theme.RadioButton(L.T(titleKey));
+        radio.Font = Theme.Bold(11f);
+        radio.Checked = _choice == choice;
+        radio.Enabled = !_busy;
+        radio.CheckedChanged += (_, _) =>
+        {
+            if (!radio.Checked || _choice == choice)
+            {
+                return;
+            }
+
+            _choice = choice;
+            PlacementSession.SetExFatChoice(choice);
+            RaiseStateChanged();
+            ApplyLanguage();
+        };
+        stack.Add(radio, 26, 2);
+        stack.AddSmall(L.T(descKey), 8, indent: 24);
     }
 
     /// <summary>カード実地確認の結果を 1 行ずつ出す（ある＝緑、無い＝赤）。</summary>
@@ -391,6 +426,7 @@ internal sealed class ExFatFilesPage : WizardPage
         }
 
         _installerPath = dialog.FileName;
+        PlacementSession.SetExFatInstallerPath(dialog.FileName);
         InvalidateExFatPlacement();
         ApplyLanguage();
     }
@@ -620,7 +656,6 @@ internal sealed class ExFatFilesPage : WizardPage
         }
 
         _selectedDrive = index;
-        _exFatConfirmed = false;
         _driveNotice = null;
         RefreshCardStatus();
         ApplyLanguage();
@@ -709,7 +744,6 @@ internal sealed class ExFatFilesPage : WizardPage
         if (!string.IsNullOrEmpty(preserveRootPath) && _selectedDrive < 0)
         {
             _driveNotice = Msg.Of("sd.drive.selectionCleared");
-            _exFatConfirmed = false;
         }
     }
 

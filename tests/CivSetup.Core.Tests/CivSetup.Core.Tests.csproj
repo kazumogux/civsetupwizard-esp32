@@ -9,9 +9,9 @@
     <RootNamespace>CivSetup.Core.Tests</RootNamespace>
     <AssemblyName>CivSetup.Core.Tests</AssemblyName>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
-    <Version>0.2.0</Version>
-    <InformationalVersion>v0.2-pre</InformationalVersion>
-    <FileVersion>0.2.0.0</FileVersion>
+    <Version>0.2.1</Version>
+    <InformationalVersion>v0.2.1</InformationalVersion>
+    <FileVersion>0.2.1.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>

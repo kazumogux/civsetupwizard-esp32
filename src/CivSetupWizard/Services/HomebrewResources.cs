@@ -16,7 +16,7 @@ public static class HomebrewResources
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("CivSetupWizard-ESP32/v0.2-pre");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CivSetupWizard-ESP32/v0.2.1");
         return client;
     }
 
@@ -39,6 +39,49 @@ public static class HomebrewResources
         catch (Exception)
         {
             return Array.Empty<HomebrewApp>();
+        }
+    }
+
+    /// <summary>
+    /// 共有カタログ（同梱＋更新結果）。「5 SD準備」「8 アプリ」
+    /// 「10 Express」はすべてこれを見る。
+    /// </summary>
+    public static IReadOnlyList<HomebrewApp> Catalog
+    {
+        get
+        {
+            HomebrewCatalogSession.Initialize(LoadCatalog());
+            return HomebrewCatalogSession.Current;
+        }
+    }
+
+    public sealed record CatalogRefreshResult(bool Ok, int Count, int Added, string? Error);
+
+    /// <summary>
+    /// hblist から一覧を取得して共有カタログを更新する。
+    /// 失敗しても例外にせず、現在の一覧のまま Ok=false を返す。
+    /// </summary>
+    public static async Task<CatalogRefreshResult> RefreshCatalogAsync(
+        CancellationToken cancellationToken)
+    {
+        _ = Catalog; // 同梱分で初期化しておく
+        try
+        {
+            var markdown = await FetchListAsync(cancellationToken).ConfigureAwait(false);
+            if (markdown is null)
+            {
+                return new CatalogRefreshResult(
+                    false, HomebrewCatalogSession.Current.Count, 0, "HTTP");
+            }
+
+            var listed = HomebrewListParser.Parse(markdown);
+            var merged = HomebrewCatalogSession.ApplyListed(listed);
+            return new CatalogRefreshResult(true, merged.Apps.Count, merged.Added, null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new CatalogRefreshResult(
+                false, HomebrewCatalogSession.Current.Count, 0, ex.GetType().Name);
         }
     }
 

@@ -19,6 +19,7 @@ internal abstract class WizardPage : UserControl
 
     private int? _scrollYOnRebuild;
     private int _bodyTop;
+    private int _contentHeight;
 
     protected WizardPage()
     {
@@ -54,9 +55,18 @@ internal abstract class WizardPage : UserControl
 
     public virtual bool CanAdvance => true;
 
+    /// <summary>「次へ」の遷移先を上書きするときのページ型（null なら次のステップ）。</summary>
+    public virtual Type? NextPageType => null;
+
     public virtual string NextKey => "nav.next";
 
     public virtual bool IsBusy => false;
+
+    /// <summary>本文末尾の下余白（論理px）。</summary>
+    protected virtual int BottomPadding => 24;
+
+    /// <summary>カード高さを本文に合わせ、末尾の下に大きな空白を残さないか。</summary>
+    protected virtual bool FitCardToContent => false;
 
     public event EventHandler? StateChanged;
 
@@ -116,6 +126,11 @@ internal abstract class WizardPage : UserControl
     {
         var cardWidth = Math.Min(UiLayout.ContentWidth, Math.Max(Theme.S(320), Width - 16));
         var cardHeight = Height > 0 ? Height : UiLayout.CardHeight;
+        if (FitCardToContent && _contentHeight > 0 && _bodyTop > 0)
+        {
+            // 本文が収まるページでは、カードを本文末尾＋下パディングで終わらせる。
+            cardHeight = Math.Min(cardHeight, _bodyTop + _contentHeight + Theme.S(22));
+        }
         _card.Bounds = new Rectangle(
             Math.Max(0, (Width - cardWidth) / 2), 0, cardWidth, cardHeight);
         _titleLabel.Width = Math.Max(0, cardWidth - UiLayout.CardPadding * 2);
@@ -169,8 +184,10 @@ internal abstract class WizardPage : UserControl
 
             // 下端に余白を持たせ、最後の項目（同意チェック等）が
             // スクロールし切ってもカード下端で切れて見えないようにする。
-            var contentHeight = Theme.S(stack.Y + 24);
+            var contentHeight = Theme.S(stack.Y + BottomPadding);
+            _contentHeight = contentHeight;
             Body.AutoScrollMinSize = new Size(UiLayout.StackWidth, contentHeight);
+            LayoutCard();
 
             var target = _scrollYOnRebuild is { } requestedY
                 ? ScrollPositionMath.Clamp(Theme.S(requestedY), contentHeight, Body.ClientSize.Height)

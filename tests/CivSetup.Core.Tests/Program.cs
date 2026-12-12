@@ -240,7 +240,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v0.2-pre", AppVersion.Display, "version display");
+            Equal("v0.2.1", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -1285,6 +1285,103 @@ internal static class Program
             Equal("retroarch", merged.Apps[0].Id, "bundled first");
             True(merged.Apps[0].MatchHints().Contains("retroarch"), "bundled hints kept");
             Equal("dusklight", merged.Apps[1].Id, "new appended");
+        });
+
+        Test("共有カタログ: 5は1回・10は開くたび自動更新、結果を全ページで共有", () =>
+        {
+            HomebrewCatalogSession.ResetForTests();
+            try
+            {
+                var bundled = new[]
+                {
+                    new HomebrewApp("retroarch", "RetroArch", "emu", "NerdsMcGee/retroarch-s2", HomebrewKind.App),
+                };
+                HomebrewCatalogSession.Initialize(bundled);
+                // 2 回目の初期化は無視される
+                HomebrewCatalogSession.Initialize(Array.Empty<HomebrewApp>());
+                Equal(1, HomebrewCatalogSession.Current.Count, "bundled current");
+
+                // 自動更新はセッションで 1 回だけ（「5 SD準備」入場時）
+                True(HomebrewCatalogSession.TryBeginAutoRefresh(), "auto refresh first");
+                False(HomebrewCatalogSession.TryBeginAutoRefresh(), "auto refresh only once");
+                // 更新中は他の更新を始めない（同時実行ガード）
+                False(HomebrewCatalogSession.TryBeginRefresh(), "no concurrent refresh");
+                HomebrewCatalogSession.EndRefresh();
+                // 「10 Express」は開くたびに更新できる（5 の後でも）
+                True(HomebrewCatalogSession.TryBeginRefresh(), "express refresh after sd");
+                False(HomebrewCatalogSession.TryBeginRefresh(), "express refresh concurrent guard");
+                HomebrewCatalogSession.EndRefresh();
+                True(HomebrewCatalogSession.TryBeginRefresh(), "express refresh every entry");
+                HomebrewCatalogSession.EndRefresh();
+
+                var merged = HomebrewCatalogSession.ApplyListed(new[]
+                {
+                    new HomebrewApp("dusklight", "Dusklight", "game", "wowilookgood/dusklight", HomebrewKind.App),
+                });
+                Equal(1, merged.Added, "added");
+                Equal(2, HomebrewCatalogSession.Current.Count, "shared catalog updated");
+                Equal(1, HomebrewCatalogSession.Bundled.Count, "bundled kept");
+            }
+            finally
+            {
+                HomebrewCatalogSession.ResetForTests();
+            }
+
+            // ページ側の配線: 自動更新は「5 SD準備」だけ、「8 アプリ」は手動のみ。
+            var root = FindRepoRoot();
+            NotNull(root, "repo root");
+            var sdPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "SdPreparationPage.cs"));
+            True(sdPage.Contains("TryBeginAutoRefresh", StringComparison.Ordinal),
+                "sd page auto refreshes catalog");
+            True(sdPage.Contains("HomebrewResources.Catalog", StringComparison.Ordinal),
+                "sd page uses shared catalog");
+            var appsPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "AppsPage.cs"));
+            False(appsPage.Contains("TryBeginAutoRefresh", StringComparison.Ordinal),
+                "apps page has no auto refresh");
+            False(appsPage.Contains("_autoRefreshed", StringComparison.Ordinal),
+                "apps page auto refresh removed");
+            True(appsPage.Contains("OnRefreshClicked", StringComparison.Ordinal),
+                "apps page manual refresh kept");
+            True(appsPage.Contains("HomebrewResources.Catalog", StringComparison.Ordinal),
+                "apps page uses shared catalog");
+            var expressPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "ExpressPage.cs"));
+            True(expressPage.Contains("HomebrewResources.Catalog", StringComparison.Ordinal),
+                "express page uses shared catalog");
+            // 「10 Express」も開いた時に自動更新する（ショートカットで 5 を
+            // 飛ばしても最新。配置中・更新中は始めない）。
+            True(expressPage.Contains("TryBeginRefresh", StringComparison.Ordinal),
+                "express page auto refreshes on entry");
+            True(expressPage.Contains("express.apps.autoNote", StringComparison.Ordinal),
+                "express page has auto refresh note");
+            True(expressPage.Contains("apps.list.refreshing", StringComparison.Ordinal),
+                "express page shows refresh status");
+            True(Strings.Ja["express.apps.autoNote"].Contains("開くとソフトリストを自動で更新"),
+                "ja express auto note");
+            // 「10 Express」にもソフトリストがあり、選択は「5 SD準備」と共有、
+            // 再配置ボタン 1 回で kaiHEN・exFAT ファイルと一緒に配置される。
+            True(expressPage.Contains("express.apps.note", StringComparison.Ordinal),
+                "express page has app list note");
+            True(expressPage.Contains("PlacementSession.SetSdSelections", StringComparison.Ordinal),
+                "express selections sync to session");
+            True(expressPage.Contains("foreach (var app in SelectedApps)", StringComparison.Ordinal),
+                "express installs selected apps in same action");
+            True(sdPage.Contains("UnionWith(PlacementSession.SelectedAppIds)", StringComparison.Ordinal),
+                "sd page syncs selections back from express");
+            True(Strings.Ja["express.apps.note"].Contains("一緒にまとめて配置"),
+                "ja express apps together note");
+            // 「10 Express」は kaiHEN＋ソフトだけ。exFAT ファイルの
+            // 選択・配置・確認は置かない（有効化済みなら不要）。
+            False(expressPage.Contains("ExFatCompanionPicker", StringComparison.Ordinal),
+                "express page has no companion picker");
+            False(expressPage.Contains("sd.exfat.installer.label", StringComparison.Ordinal),
+                "express page has no installer picker");
+            False(expressPage.Contains("ExFatFilesInstaller", StringComparison.Ordinal),
+                "express page does not verify exfat files");
+            True(Strings.Ja["sd.apps.autoNote"].Contains("自動で 1 回更新"), "ja sd auto note");
+            True(Strings.Ja["apps.list.autoNote"].Contains("手動更新"), "ja apps manual note");
         });
 
         Section("自作ソフト（asset の選択）");
@@ -2421,10 +2518,11 @@ internal static class Program
 
         Test("6 exFATファイル / 5 SD準備のゲーティング（記録だけでは進めない）", () =>
         {
-            // 6: 有効化オン + カード実地確認が揃ったときだけ進める
-            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: true), "card complete advances");
-            False(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: false), "record only waits");
-            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: false, cardComplete: false), "disabled advances");
+            // 6: 「有効化する」はカード実地確認が揃ったときだけ、
+            // 「有効化しない／有効化済み」は配置なしで進める
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(ExFatChoice.Activate, cardComplete: true), "card complete advances");
+            False(PlacementRoutes.CanAdvanceExFatFilesPage(ExFatChoice.Activate, cardComplete: false), "record only waits");
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(ExFatChoice.SkipOrAlreadyActivated, cardComplete: false), "skip-or-already advances");
             // 5: カード確認 or 手動チェック、かつ配置済み or バージョン手動チェック
             True(PlacementRoutes.CanAdvanceSdPreparation(true, false, true, false), "card + installed");
             True(PlacementRoutes.CanAdvanceSdPreparation(true, false, false, true), "card + manual version");
@@ -2993,7 +3091,7 @@ internal static class Program
             }
         });
 
-        Test("ページ構成: exFATファイルは SD準備と導入の間（全10ページ）", () =>
+        Test("ページ構成: exFATファイルは SD準備と導入の間、Expressは exFATと完了の間（全11ページ）", () =>
         {
             var root = FindRepoRoot();
             NotNull(root, "repo root");
@@ -3003,7 +3101,7 @@ internal static class Program
             {
                 "DisclaimerPage", "PreparationPage", "FirmwarePage", "ConsoleSettingsPage",
                 "SdPreparationPage", "ExFatFilesPage", "AutoloaderPage", "AppsPage",
-                "ExFatPage", "FinishPage",
+                "ExFatPage", "ExpressPage", "FinishPage",
             };
             var lastIndex = -1;
             foreach (var page in order)
@@ -3023,26 +3121,166 @@ internal static class Program
             True(Strings.Ja.ContainsKey("chip.exfatFiles"), "ja chip exfat files");
             True(Strings.En.ContainsKey("exfatfiles.title"), "en exfat files title");
 
-            // 「6 exFATファイル」は上部「exFATを有効化する」チェックで制御する:
-            // チェック済み＝選択可・配置完了まで進めない、外す＝グレーアウト・進める。
-            // 下部の旧スキップチェックは無い。
+            // 「6 exFATファイル」は上部の二択ラジオで制御する:
+            // 「exFATを有効化する」＝選択可・配置完了まで進めない、
+            // 「有効化しない／本体はexFAT有効化済み」＝グレーアウト・そのまま進める。
+            // 下部の旧スキップ／有効化済み確認チェックは無い。
             var filesPage = File.ReadAllText(Path.Combine(
                 root!, "src", "CivSetupWizard", "UI", "Pages", "ExFatFilesPage.cs"));
             True(filesPage.Contains("exfatfiles.enable", StringComparison.Ordinal),
-                "enable checkbox at top");
-            False(filesPage.Contains("exfatfiles.skip", StringComparison.Ordinal),
+                "activate radio at top");
+            True(filesPage.Contains("exfatfiles.choice.skipOrAlready", StringComparison.Ordinal),
+                "skip-or-already radio at top");
+            // 上下の順: 上＝有効化しない／有効化済み、下＝有効化する
+            // （既定選択は有効化するのまま）。
+            True(filesPage.IndexOf("exfatfiles.choice.skipOrAlready", StringComparison.Ordinal)
+                    < filesPage.IndexOf("exfatfiles.enable", StringComparison.Ordinal),
+                "skip-or-already radio above activate radio");
+            True(filesPage.Contains("RadioButton", StringComparison.Ordinal),
+                "top choice is radio buttons");
+            False(filesPage.Contains("exfatfiles.skip\"", StringComparison.Ordinal),
                 "no bottom skip checkbox");
-            True(filesPage.Contains("CanAdvanceExFatFilesPage(_enabled", StringComparison.Ordinal),
-                "unchecked advances, checked waits for on-card verification");
-            // 判定そのもの: オフなら進める、オンはカード実地確認が揃ったときだけ。
-            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: false, cardComplete: false),
-                "disabled advances");
-            False(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: false),
-                "enabled waits until card complete");
-            True(PlacementRoutes.CanAdvanceExFatFilesPage(enabled: true, cardComplete: true),
-                "enabled advances when card complete");
+            False(filesPage.Contains("sd.drive.exfatCheck", StringComparison.Ordinal),
+                "no lower already-enabled checkbox on exfat files page");
+            True(filesPage.Contains("CanAdvanceExFatFilesPage(_choice", StringComparison.Ordinal),
+                "skip-or-already advances, activate waits for on-card verification");
+            // 判定そのもの（真理値表）: 有効化しない／有効化済みは常に進める、
+            // 有効化するはカード実地確認が揃ったときだけ、未決定は進めない。
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(
+                    ExFatChoice.SkipOrAlreadyActivated, cardComplete: false),
+                "skip-or-already advances without placement");
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(
+                    ExFatChoice.SkipOrAlreadyActivated, cardComplete: true),
+                "skip-or-already advances with card complete");
+            False(PlacementRoutes.CanAdvanceExFatFilesPage(
+                    ExFatChoice.Activate, cardComplete: false),
+                "activate waits until card complete");
+            True(PlacementRoutes.CanAdvanceExFatFilesPage(
+                    ExFatChoice.Activate, cardComplete: true),
+                "activate advances when card complete");
+            False(PlacementRoutes.CanAdvanceExFatFilesPage(
+                    ExFatChoice.Undecided, cardComplete: false),
+                "undecided waits");
+            False(PlacementRoutes.CanAdvanceExFatFilesPage(
+                    ExFatChoice.Undecided, cardComplete: true),
+                "undecided waits even if card complete");
             True(Strings.Ja.ContainsKey("exfatfiles.enable"), "ja enable key");
+            True(Strings.Ja.ContainsKey("exfatfiles.choice.skipOrAlready"), "ja skip-or-already key");
             False(Strings.Ja.ContainsKey("exfatfiles.skip"), "ja skip key removed");
+
+            // 「10 Express」: フォーマットボタンは無く、任意ステップ。
+            var expressPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "ExpressPage.cs"));
+            False(expressPage.Contains("SdFormatter", StringComparison.Ordinal),
+                "express page never formats");
+            False(expressPage.Contains("sd.format.button", StringComparison.Ordinal),
+                "express page has no format button");
+            True(expressPage.Contains("ExpressPlacement.CanAdvance(_busy)", StringComparison.Ordinal),
+                "express page is optional (skip allowed)");
+            // セッション未記録でも配置 UI を隠さない: 確認チェック＋ボタン常時表示、
+            // このページは kaiHEN＋ソフトだけ（exFAT ファイルは扱わない）。
+            False(expressPage.Contains("express.disabled", StringComparison.Ordinal),
+                "express page never hides placement UI");
+            True(expressPage.Contains("express.exfatCheck", StringComparison.Ordinal),
+                "express page has already-enabled confirmation");
+            False(expressPage.Contains("_companions.Build(stack", StringComparison.Ordinal),
+                "express page has no companion picker");
+            // 1 ページ目のショートカット: 自己責任チェックの下に
+            // 「導入済みでExpressカードにkaiHEN再配置のみ行う」。
+            // 自己責任が入るまで押せず、外すと解除され、「次へ」で
+            // 「10 Express」へ直接飛び、戻ると 1 ページ目へ帰る。
+            var disclaimerPage = File.ReadAllText(Path.Combine(
+                root!, "src", "CivSetupWizard", "UI", "Pages", "DisclaimerPage.cs"));
+            True(disclaimerPage.IndexOf("s1.agree", StringComparison.Ordinal)
+                    < disclaimerPage.IndexOf("s1.expressOnly", StringComparison.Ordinal),
+                "express shortcut below agree checkbox");
+            True(disclaimerPage.Contains("_expressOnlyCheck.Enabled = _accepted", StringComparison.Ordinal),
+                "shortcut disabled until agree checked");
+            True(disclaimerPage.Contains("typeof(ExpressPage)", StringComparison.Ordinal),
+                "shortcut jumps to express page");
+            Equal("導入済みでExpressカードにkaiHEN再配置のみ行う",
+                Strings.Ja["s1.expressOnly"], "ja express shortcut label");
+            True(mainForm.Contains("PlacementSession.SetExFatChoice(ExFatChoice.SkipOrAlreadyActivated)", StringComparison.Ordinal),
+                "shortcut records already-activated");
+            True(mainForm.Contains("_history", StringComparison.Ordinal),
+                "back returns to page 1 after jump");
+            True(Strings.Ja.ContainsKey("chip.express"), "ja chip express");
+            True(Strings.En.ContainsKey("express.title"), "en express title");
+        });
+
+        Test("Express再配置: exFATは可、FAT32は確認必須、他形式/固定はブロック、任意で進める", () =>
+        {
+            DriveCandidate Make(string type, string fs, bool ready = true) =>
+                new("E:\\", "SD", type, fs, 256L << 30, 200L << 30, ready);
+
+            Equal(ExpressDriveVerdict.OkExFat,
+                ExpressPlacement.Evaluate(Make("Removable", "exFAT"), "C:\\"), "exfat ok");
+            Equal(ExpressDriveVerdict.WarnFat32,
+                ExpressPlacement.Evaluate(Make("Removable", "FAT32"), "C:\\"), "fat32 warn");
+            Equal(ExpressDriveVerdict.BlockedOtherFs,
+                ExpressPlacement.Evaluate(Make("Removable", "NTFS"), "C:\\"), "ntfs blocked");
+            Equal(ExpressDriveVerdict.Blocked,
+                ExpressPlacement.Evaluate(Make("Fixed", "exFAT"), "C:\\"), "fixed blocked");
+            Equal(ExpressDriveVerdict.OkExFat,
+                ExpressPlacement.Evaluate(Make("Fixed", "exFAT"), "C:\\", allowFixedDrive: true),
+                "fixed allowed only when explicitly shown");
+            Equal(ExpressDriveVerdict.Blocked,
+                ExpressPlacement.Evaluate(
+                    Make("Removable", "exFAT") with { RootPath = "C:\\" }, "C:\\"),
+                "system blocked");
+            Equal(ExpressDriveVerdict.NotReady,
+                ExpressPlacement.Evaluate(Make("Removable", "exFAT", false), "C:\\"), "not ready");
+
+            // 配置可否: 「6 exFATファイル」の二択どちらでも確認不要
+            // （「有効化しない／有効化済み」は有効化済みとして記録される）。
+            // 未決定（途中から開いた場合）だけ確認する。FAT32は確認チェック必須。
+            False(ExpressPlacement.NeedsExFatConfirmation(ExFatChoice.Activate),
+                "activate choice needs no confirmation");
+            False(ExpressPlacement.NeedsExFatConfirmation(ExFatChoice.SkipOrAlreadyActivated),
+                "skip-or-already choice needs no confirmation");
+            True(ExpressPlacement.NeedsExFatConfirmation(ExFatChoice.Undecided),
+                "undecided asks confirmation instead of hiding UI");
+            True(ExpressPlacement.CanPlace(true, false, true, ExpressDriveVerdict.OkExFat, false),
+                "recorded or confirmed exfat placeable");
+            False(ExpressPlacement.CanPlace(false, false, true, ExpressDriveVerdict.OkExFat, false),
+                "unconfirmed exfat blocks placement only");
+            False(ExpressPlacement.CanPlace(true, false, true, ExpressDriveVerdict.WarnFat32, false),
+                "fat32 needs confirmation");
+            True(ExpressPlacement.CanPlace(true, false, true, ExpressDriveVerdict.WarnFat32, true),
+                "fat32 confirmed placeable");
+            False(ExpressPlacement.CanPlace(true, true, true, ExpressDriveVerdict.OkExFat, false),
+                "busy blocks");
+            False(ExpressPlacement.CanPlace(true, false, false, ExpressDriveVerdict.OkExFat, false),
+                "no drive blocks");
+            False(ExpressPlacement.CanPlace(true, false, true, ExpressDriveVerdict.BlockedOtherFs, true),
+                "other fs never placeable");
+
+            // 任意ステップ: 配置しなくても進める（配置中だけ止まる）。
+            True(ExpressPlacement.CanAdvance(busy: false), "skip allowed");
+            False(ExpressPlacement.CanAdvance(busy: true), "busy waits");
+
+            True(ExpressPlacement.IsComplete(true, true), "complete");
+            False(ExpressPlacement.IsComplete(false, true), "kaihen missing");
+            False(ExpressPlacement.IsComplete(true, false), "app missing");
+
+            // 引き継ぎセッション: 選択内容が保持され、リセットで戻る。
+            try
+            {
+                PlacementSession.ResetExpressSources();
+                Equal(ExFatChoice.Undecided, PlacementSession.ExFatChoice, "default undecided");
+                PlacementSession.SetExFatChoice(ExFatChoice.SkipOrAlreadyActivated);
+                Equal(ExFatChoice.SkipOrAlreadyActivated, PlacementSession.ExFatChoice,
+                    "skip-or-already recorded");
+                PlacementSession.SetExFatInstallerPath("C:\\nx2-exfat-installer.nro");
+                PlacementSession.SetSdSelections(["app1", "app1", "app2"], "C:\\tool.nro", false);
+                Equal(2, PlacementSession.SelectedAppIds.Count, "app ids deduped");
+                Equal("C:\\tool.nro", PlacementSession.LocalNroPath, "local nro kept");
+                False(PlacementSession.IncludeS2, "s2 off kept");
+            }
+            finally
+            {
+                PlacementSession.ResetExpressSources();
+            }
         });
 
         return Summarize();

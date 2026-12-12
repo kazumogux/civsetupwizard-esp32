@@ -25,12 +25,13 @@ internal sealed class AppsPage : WizardPage
     private const int CardGap = 14;
 
     private readonly HttpDownloader _downloader;
-    private readonly IReadOnlyList<HomebrewApp> _bundled;
     private readonly List<(DateTime At, string Text)> _logLines = new();
     private readonly Dictionary<string, Msg> _cardErrors = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(HomebrewApp App, Label Status, Button Button)> _cards = new();
 
-    private IReadOnlyList<HomebrewApp> _catalog;
+    // 共有カタログ（「5 SD準備」で自動更新済みのもの）。ここでは手動更新のみ。
+    private IReadOnlyList<HomebrewApp> Catalog => HomebrewResources.Catalog;
+    private IReadOnlyList<HomebrewApp>? _builtCatalog;
     private IReadOnlyCollection<string>? _remoteNames;
     private string _category = HomebrewCategories.All;
     private string _search = string.Empty;
@@ -62,15 +63,12 @@ internal sealed class AppsPage : WizardPage
     private Label? _progressLabel;
     private TextBox? _logBox;
     private bool _refocusSearch;
-    private bool _autoRefreshed;
     private bool _refreshing;
     private PlacementRoute _builtRoute = PlacementSession.Route;
 
     public AppsPage(HttpDownloader downloader)
     {
         _downloader = downloader;
-        _bundled = HomebrewResources.LoadCatalog();
-        _catalog = _bundled;
     }
 
     public override string ChipKey => "chip.apps";
@@ -86,7 +84,8 @@ internal sealed class AppsPage : WizardPage
     public override void OnEnter()
     {
         var target = ConsoleSession.Address;
-        if (_builtTarget != target || _builtRoute != PlacementSession.Route)
+        if (_builtTarget != target || _builtRoute != PlacementSession.Route ||
+            !ReferenceEquals(_builtCatalog, Catalog))
         {
             _builtTarget = target;
             _remoteNames = target is null ? null : HomebrewSession.RemoteNames;
@@ -97,12 +96,7 @@ internal sealed class AppsPage : WizardPage
             SyncControls();
         }
 
-        // 画面を開いたら一覧を自動で 1 回更新する（PC のネット取得のみで IP 不要）。
-        if (!_autoRefreshed && !_busy)
-        {
-            _autoRefreshed = true;
-            _ = RefreshListAsync();
-        }
+        // 一覧の自動更新は「5 SD準備」で行う。ここは手動更新ボタンだけ。
     }
 
     protected override void BuildUi(StackLayout stack)
@@ -110,6 +104,7 @@ internal sealed class AppsPage : WizardPage
         // 組み直し中の TextChanged / SelectedIndexChanged で再入しないようにする
         _suppressFilter = true;
         _builtRoute = PlacementSession.Route;
+        _builtCatalog = Catalog;
 
         if (PlacementSession.IsSdRoute)
         {
@@ -438,7 +433,7 @@ internal sealed class AppsPage : WizardPage
     private IReadOnlyList<HomebrewApp> Filtered()
     {
         var search = _search.Trim();
-        return _catalog
+        return Catalog
             .Where(app => _category == HomebrewCategories.All || app.CategoryKey == _category)
             .Where(app => search.Length == 0 ||
                           app.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
@@ -453,7 +448,7 @@ internal sealed class AppsPage : WizardPage
             return;
         }
 
-        var present = _catalog.Select(app => app.CategoryKey).Distinct().ToHashSet();
+        var present = Catalog.Select(app => app.CategoryKey).Distinct().ToHashSet();
         var keys = new List<string> { HomebrewCategories.All };
         keys.AddRange(HomebrewCategories.Order.Where(present.Contains));
         if (present.Contains("other") && !keys.Contains("other"))
@@ -674,7 +669,7 @@ internal sealed class AppsPage : WizardPage
     /// <summary>一覧の更新（PC のインターネット取得のみ。Switch の IP は使わない）。</summary>
     private async Task RefreshListAsync()
     {
-        if (_busy || _refreshing)
+        if (_busy || _refreshing || !HomebrewCatalogSession.TryBeginRefresh())
         {
             return;
         }
@@ -688,20 +683,11 @@ internal sealed class AppsPage : WizardPage
 
         try
         {
-            var markdown = await HomebrewResources.FetchListAsync(CancellationToken.None);
-            if (markdown is null)
-            {
-                _testMessage = Msg.Of("apps.list.failed", "HTTP");
-                _testColor = Theme.Danger;
-                AppendLog(L.Format(_testMessage.Value));
-                return;
-            }
-
-            var listed = HomebrewListParser.Parse(markdown);
-            var merged = HomebrewCatalogMerger.Merge(_bundled, listed);
-            _catalog = merged.Apps;
-            _testMessage = Msg.Of("apps.list.updated", _catalog.Count, merged.Added);
-            _testColor = Theme.Accent;
+            var result = await HomebrewResources.RefreshCatalogAsync(CancellationToken.None);
+            _testMessage = result.Ok
+                ? Msg.Of("apps.list.updated", result.Count, result.Added)
+                : Msg.Of("apps.list.failed", result.Error ?? "HTTP");
+            _testColor = result.Ok ? Theme.Accent : Theme.Danger;
             AppendLog(L.Format(_testMessage.Value));
         }
         catch (Exception ex)
@@ -713,6 +699,7 @@ internal sealed class AppsPage : WizardPage
         finally
         {
             _refreshing = false;
+            HomebrewCatalogSession.EndRefresh();
             Post(ApplyLanguage);
         }
     }

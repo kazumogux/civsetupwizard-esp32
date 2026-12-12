@@ -42,6 +42,8 @@ public sealed class MainForm : Form
     private FormWindowState _stateBeforeFullScreen;
     private Rectangle _boundsBeforeFullScreen;
     private readonly List<WizardPage> _pages = new();
+    // 「戻る」の履歴。1 → 10 Express のような飛び越しでも元のページへ戻れる。
+    private readonly List<int> _history = new();
     private readonly SettingsStore _settings = SettingsStore.CreateDefault();
     private int _index = -1;
 
@@ -176,6 +178,7 @@ public sealed class MainForm : Form
         _pages.Add(new AutoloaderPage());
         _pages.Add(new AppsPage(downloader));
         _pages.Add(new ExFatPage());
+        _pages.Add(new ExpressPage(downloader));
         _pages.Add(new FinishPage());
 
         foreach (var page in _pages)
@@ -193,8 +196,9 @@ public sealed class MainForm : Form
             page.NavigationRequested += (_, pageType) =>
             {
                 var target = _pages.FindIndex(candidate => pageType.IsInstanceOfType(candidate));
-                if (target >= 0)
+                if (target >= 0 && target != _index)
                 {
+                    _history.Add(_index);
                     ShowPage(target);
                 }
             };
@@ -430,12 +434,37 @@ public sealed class MainForm : Form
             return;
         }
 
-        ShowPage(_index + 1);
+        // 1 ページ目のショートカット等、遷移先の上書きがあればそこへ飛ぶ。
+        var target = _index + 1;
+        if (page.NextPageType is { } nextType)
+        {
+            var jump = _pages.FindIndex(candidate => nextType.IsInstanceOfType(candidate));
+            if (jump >= 0)
+            {
+                target = jump;
+            }
+        }
+
+        if (page is DisclaimerPage { ExpressOnly: true })
+        {
+            // 導入済み（exFAT 有効化済み）として記録し、「10 Express」で
+            // 有効化済み確認チェックを出さない。
+            PlacementSession.SetExFatChoice(ExFatChoice.SkipOrAlreadyActivated);
+        }
+
+        _history.Add(_index);
+        ShowPage(target);
     }
 
     private void GoBack()
     {
-        if (_index > 0)
+        if (_history.Count > 0)
+        {
+            var previous = _history[^1];
+            _history.RemoveAt(_history.Count - 1);
+            ShowPage(previous);
+        }
+        else if (_index > 0)
         {
             ShowPage(_index - 1);
         }
@@ -454,7 +483,7 @@ public sealed class MainForm : Form
         SyncScaleCombo();
         _next.Text = L.T(page.NextKey);
         _next.Enabled = page.CanAdvance;
-        _back.Enabled = _index > 0;
+        _back.Enabled = _history.Count > 0 || _index > 0;
         _hint.Text = HintFor(page);
         _chips.SetCurrent(_index);
     }
@@ -494,7 +523,9 @@ public sealed class MainForm : Form
     /// </summary>
     private string HintFor(WizardPage page) => _index switch
     {
-        0 => L.T(page.CanAdvance ? "s1.hint.ready" : "s1.hint"),
+        0 => L.T(page is DisclaimerPage { ExpressOnly: true }
+            ? "s1.hint.express"
+            : page.CanAdvance ? "s1.hint.ready" : "s1.hint"),
         1 => L.T("s2.hint"),
         2 => L.T(page.CanAdvance ? "s3.hint.ready" : "s3.hint.wait"),
         3 => L.T("s4.hint"),
@@ -505,7 +536,8 @@ public sealed class MainForm : Form
         8 => L.T(page.CanAdvance
             ? "exfat.hint.ready"
             : PlacementSession.IsSdRoute ? "exfat.hint.wait.sd" : "exfat.hint.wait.ftp"),
-        9 => L.T("s9.hint"),
+        9 => L.T("express.hint"),
+        10 => L.T("s9.hint"),
         _ => L.F("hint.step", _index + 1, _pages.Count),
     };
 

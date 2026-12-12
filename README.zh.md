@@ -1,8 +1,8 @@
 # CivSetupWizard - ESP32
 
-[English](README.md) | [日本語](README.ja.md) | [Español](README.es.md) | 中文
+[English](README.md) | [日本語](README.ja.md) | [Español](README.es.md) | 中文 | [Português](README.pt.md) | [한국어](README.ko.md)
 
-**版本 v0.2-pre**（预发布）
+**版本 v0.2.1**
 
 CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 23.0.1）上通过 Civ VII 安装 kaiHEN。需要 ESP32-S3 开发板和 microSD 卡。
@@ -81,17 +81,19 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 
 | 下载 | 文件 | 需要 |
 | --- | --- | --- |
-| 轻量版 | `CivSetupWizard-ESP32-v0.2-pre-win-x64.zip`（约 0.3 MB） | .NET 8 Desktop Runtime |
-| 自包含版 | `CivSetupWizard-ESP32-v0.2-pre-win-x64-selfcontained.zip`（约 59 MB） | 无 |
+| 轻量版 | `CivSetupWizard-ESP32-win-x64.zip`（约 0.3 MB） | .NET 8 Desktop Runtime |
+| 自包含版 | `CivSetupWizard-ESP32-win-x64-selfcontained.zip`（约 59 MB） | 无 |
 
 两个 zip 都包含 `third_party/Civ-Autoloader/`（许可证和第三方声明），都不
 包含固件或 kaiHEN。
 
 ## 使用方法
 
-解压后运行 `CivSetupWizard.exe`。向导共 10 步：
+解压后运行 `CivSetupWizard.exe`。向导共 11 步：
 
-1. **注意事项** — 工具说明和警告；勾选同意后继续。
+1. **注意事项** — 工具说明和警告；勾选同意后继续。如果已经安装好、只想把
+   kaiHEN 重新放到 Express 卡上，勾选同意后启用的「已安装——只把 kaiHEN
+   重新放到 Express 卡」，点下一步会直接跳到第 10 步 Express。
 2. **准备** — 按用途分组列出需要准备的东西（见上）。
 3. **写入** — 选择 COM 端口（自动检测）、官方包（自动下载或手动）和
    prod.keys。清单会显示缺少的项目。写入会擦除使用范围、写入镜像和密钥
@@ -104,13 +106,14 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
    **SD 卡路径**（默认，推荐：选中的软件在这里与 kaiHEN 一起放置，exFAT
    文件在下一步第 6 步放置）或 **FTP 路径**（在第 8–9 步发送；需要主机和
    PC 都连到 N-Hole AP，或家庭 LAN + 90DNS）。
-6. **exFAT文件（可选）** — SD 路径：勾选顶部的**「启用 exFAT」**，把 exFAT
+6. **exFAT文件（可选）** — SD 路径：在顶部选择**「启用 exFAT」**，把 exFAT
    安装器及其附带文件/文件夹（`prod.keys` / `nx1_fw/` /
    `firmwares/NX2_23_0_1/`）放到 SD 卡上。每项都是标签 + 路径 +
    **浏览…** 一行（安装器从已下载的 AIO 文件夹手动选择，绝不自动下载）。
    页面会直接检查卡上的实际内容，放置前后都逐项显示 **○**（已有）/
-   **×**（没有）；只选中文件并不会放置，要按放置按钮。取消勾选「启用
-   exFAT」会让本页变灰并跳过。FTP 路径：这里只有说明，选择和发送在第 9 步。
+   **×**（没有）；只选中文件并不会放置，要按放置按钮。选择「不启用／主机已启用 exFAT」会让本页变灰，不放置即可继续（已启用的
+   主机可在第 10 步 Express 重新放置）。FTP 路径：顶部两个选项相同，这里
+   只有说明，选择和发送在第 9 步。
 7. **安装** — 插入准备好的 SD 卡（普通 microSD 会显示「只能使用 microSD
    Express」的警告，这不是故障：按 HOME 关闭，不要在主机里格式化）。保持
    主机离线（Wi-Fi 射频开着，但不要连接家里 Wi-Fi），打开 Civ VII →
@@ -122,7 +125,8 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
    重启、再次加载游戏即可（可能要试几次；重启主机也有效）。SD 路径下
    `Install finished` 后可拔掉 ESP32；FTP/N-Hole 路径下发送完成前保持供电。
 8. **应用** — SD 路径：只有说明（从 hbmenu 运行）。FTP 路径：从列表选择
-   软件（打开页面时自动刷新一次；列表只用 PC 的网络，不需要 Switch IP），
+   软件（打开「5 SD 准备」或「10 Express」时自动刷新；这里只能手动刷新；
+   列表只用 PC 的网络，不需要 Switch IP），
    通过 ounceshell 的 FTP 发送到 `sdcard/switch`（IP 手动输入）。
 9. **exFAT（可选）** — SD 路径：显示已放置内容和主机侧步骤。FTP 路径：
    把安装器和附带文件一起发送。主机侧：开启飞行模式，从 hbmenu 启动
@@ -135,12 +139,17 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
       enable exFAT!"** 后按 **[+] Exit** 并重启主机。回到菜单后不要再按
       [A]（会出现红色 `Receive failed` 错误，容易混淆）。
    重启后离线确认 microSD Express 能被识别。
-10. **完成** — 今后的启动方法（Civ VII → 加载游戏 → kaiHEN → 在游戏上按住
+   **注意**：启用 exFAT 后切换到 microSD Express 卡时，请把安装用的 microSD 的全部内容
+   （`kaihen/`、`switch/`、`hbmenu.nro` 等所有文件）复制到 Express 卡；如果卡是空的，
+   kaiHEN 将无法启动。另外，Civ VII 从启动到菜单可以操作可能需要一些时间，这是正常的，
+   开启飞行模式可以稍微快一点。
+10. **Express（可选）** — 启用 exFAT 后，只把 kaiHEN 一套和所选软件重新放置到 microSD Express 卡（exFAT，不格式化），并用 ○/× 确认卡上内容。此页面也有软件列表（与「5 SD 准备」相同的列表和选择，打开时自动刷新），勾选的软件会在同一次重新放置中一起放入。Express 卡为空时无法启动 kaiHEN；手动复制安装用 microSD 的全部内容也可以。
+11. **完成** — 今后的启动方法（Civ VII → 加载游戏 → kaiHEN → 在游戏上按住
    R 打开 hbmenu；删除存档即可恢复）。
 
 ### 语言和设置
 
-- 界面语言按 Windows 自动检测（日语/西班牙语/中文/葡萄牙语，否则英语），
+- 界面语言按 Windows 自动检测（日语/西班牙语/中文/葡萄牙语/韩语，否则英语），
   可在右上角切换（日本語 / English / Español / 中文 / Português / 한국어）。
 - 设置和缓存位于 `%APPDATA%\CivSetupWizard\`（`settings.json` — 语言、
   仅 prod.keys 路径、放置路径；`cache\` — 下载的软件包）。删除它们不影响

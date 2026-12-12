@@ -80,6 +80,10 @@ internal sealed class ExFatPage : WizardPage
             }
         }
 
+        // 「6 exFATファイル」の二択と連動: 「有効化しない／有効化済み」
+        // ならこの工程もスキップ扱いでそのまま進める。
+        _skipped = PlacementSession.ExFatChoice == ExFatChoice.SkipOrAlreadyActivated;
+
         // 配置記録・経路の最新状態で必ず作り直す
         // （「6 exFATファイル」で配置したのに古い表示が残らないように）。
         ApplyLanguage();
@@ -141,6 +145,9 @@ internal sealed class ExFatPage : WizardPage
             _skipBox.CheckedChanged += (_, _) =>
             {
                 _skipped = _skipBox?.Checked == true;
+            PlacementSession.SetExFatChoice(_skipped
+                ? ExFatChoice.SkipOrAlreadyActivated
+                : ExFatChoice.Activate);
                 RaiseStateChanged();
             };
             stack.Add(_skipBox, 24, 0);
@@ -221,6 +228,7 @@ internal sealed class ExFatPage : WizardPage
                 }
 
                 _installerPath = path;
+                PlacementSession.SetExFatInstallerPath(path);
                 _installerCheck = path is null
                     ? null
                     : ExFatPlan.ValidateInstaller(path);
@@ -289,6 +297,9 @@ internal sealed class ExFatPage : WizardPage
         _skipBox.CheckedChanged += (_, _) =>
         {
             _skipped = _skipBox?.Checked == true;
+            PlacementSession.SetExFatChoice(_skipped
+                ? ExFatChoice.SkipOrAlreadyActivated
+                : ExFatChoice.Activate);
             RaiseStateChanged();
         };
         stack.Add(_skipBox, 24, 0);
@@ -306,7 +317,8 @@ internal sealed class ExFatPage : WizardPage
         stack.AddNumbered("2", L.T("exfat.step2.title"), L.T("exfat.step2.body"), 10);
         stack.AddNumbered("3", L.T("exfat.step3.title"), L.T("exfat.step3.body"), 10);
         stack.AddNumbered("4", L.T("exfat.step4.title"), L.T("exfat.step4.body"), 10);
-        stack.AddNumbered("5", L.T("exfat.step5.title"), L.T("exfat.step5.body"), 12);
+        stack.AddNumbered("5", L.T("exfat.step5.title"), L.T("exfat.step5.body"), 10);
+        stack.AddNumbered("6", L.T("exfat.step6.title"), L.T("exfat.step6.body"), 12);
         stack.AddNotice(L.T("exfat.note.2211"), 12);
     }
 
@@ -488,6 +500,7 @@ internal sealed class ExFatPage : WizardPage
         }
 
         _installerPath = dialog.FileName;
+        PlacementSession.SetExFatInstallerPath(dialog.FileName);
         _installerCheck = ExFatPlan.ValidateInstaller(_installerPath);
         if (_state == ExFatSendState.Sent)
         {
@@ -578,6 +591,7 @@ internal sealed class ExFatPage : WizardPage
         _busy = true;
         _state = ExFatSendState.Sending;
         _skipped = false;
+        PlacementSession.SetExFatChoice(ExFatChoice.Activate);
         _progressValue = 0;
         if (_skipBox is not null)
         {

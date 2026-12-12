@@ -1,8 +1,8 @@
 # CivSetupWizard - ESP32
 
-[English](README.md) | 日本語 | [Español](README.es.md) | [中文](README.zh.md)
+[English](README.md) | 日本語 | [Español](README.es.md) | [中文](README.zh.md) | [Português](README.pt.md) | [한국어](README.ko.md)
 
-**バージョン v0.2-pre**（プレリリース）
+**バージョン v0.2.1**
 
 CivSetupWizard - ESP32 は、Switch 2（FW 23.0.1）で Civ VII を使って kaiHEN を導入するための Windows 用セットアップウィザードです。ESP32-S3 ボードと microSD カードが必要です。PCだけで完結するツールではありません。
 
@@ -94,8 +94,8 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 
 | 種類 | ファイル | サイズ | 必要なもの |
 | --- | --- | --- | --- |
-| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-v0.2-pre-win-x64.zip` | 約 0.3 MB | .NET 8 Desktop Runtime |
-| 自己完結版（self-contained） | `CivSetupWizard-ESP32-v0.2-pre-win-x64-selfcontained.zip` | 約 59 MB | なし（ランタイム同梱） |
+| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-win-x64.zip` | 約 0.3 MB | .NET 8 Desktop Runtime |
+| 自己完結版（self-contained） | `CivSetupWizard-ESP32-win-x64-selfcontained.zip` | 約 59 MB | なし（ランタイム同梱） |
 
 どちらの zip にも `third_party/Civ-Autoloader/`（ライセンスと第三者表記）が入ります。
 ファームウェアと kaiHEN は入っていません。「3 書き込み」/「5 SD準備」で固定バージョンを自動ダウンロードするか、手動で用意してください。
@@ -107,9 +107,9 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 
 ## 使い方
 
-zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。10 ステップのウィザードが開きます。
+zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。11 ステップのウィザードが開きます。
 
-1. **注意事項** — 先にツールの説明、後に BAN リスク・オンライン接続禁止・自己責任・23.0.1 限定の警告を確認し、同意にチェックを入れると先へ進めます。
+1. **注意事項** — 先にツールの説明、後に BAN リスク・オンライン接続禁止・自己責任・23.0.1 限定の警告を確認し、同意にチェックを入れると先へ進めます。導入済みで Express カードへの kaiHEN 再配置だけ行う場合は、同意後に押せるようになる「導入済みでExpressカードにkaiHEN再配置のみ行う」にチェックすると、「次へ」で「10 Express」へ直接進みます。
 2. **準備** — 必要なものを用途別（①ESP32書き込み用 ②SD/kaiHEN導入用 ③exFAT有効化用・任意）に表示します。自動ダウンロード可／自分で用意するものの区別と、本体バージョンの確認方法もここにあります。
 3. **書き込み** — COM ポート、公式パッケージ（zip または展開フォルダ）、prod.keys を選びます。
    パッケージは SHA256SUMS、prod.keys は必要な鍵 4 つの有無を検証します（鍵の値は表示しません）。
@@ -122,13 +122,13 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。10 �
    ここでソフトと exFAT ファイルの配置方法を選びます（選択は設定に保存）。
    **SD カード経由**（既定・おすすめ）では、選んだソフトを kaiHEN と一緒に配置し、exFAT ファイルは次の「6 exFATファイル」で配置します。
    **FTP 経由**では「8 アプリ」/「9 exFAT」で送信します（本体と PC の両方を N-Hole に接続するか、家の LAN＋90DNS が前提）。
-6. **exFATファイル（任意）** — SD カード経由では、上部の「exFATを有効化する」にチェックを入れると、exFAT インストーラーとファイル/フォルダ
+6. **exFATファイル（任意）** — SD カード経由では、上部で「exFATを有効化する」を選ぶと、exFAT インストーラーとファイル/フォルダ
    （`prod.keys` / `nx1_fw/` / `firmwares/NX2_23_0_1/`）を SD カードへ配置できます。各項目はラベル＋パス＋「参照…」の行で選びます
    （インストーラーはダウンロード済み AIO フォルダ内から手動選択。自動ダウンロードはしません。パスは設定に記憶）。
    配置前・配置後ともカードの中身を実際に読み直し、項目ごとに ○（カード上にある）/ ×（無い）を表示します。
    選択しただけでは配置されません。「exFATファイルをSDカードに配置」を押してください。ファイル/フォルダが不足したまま配置することもできますが、不足が明示され、そのままでは実行できません。
-   「exFATを有効化する」のチェックを外すと選択欄がグレーアウトし、この工程を飛ばして次へ進めます。
-   FTP 経由ではここでは配置せず案内だけを表示し、選択・送信は kaiHEN 起動後の「9 exFAT」で行います。
+   上部で「有効化しない／本体はexFAT有効化済み」を選ぶと選択欄がグレーアウトし、配置なしでそのまま次へ進めます（有効化済みの本体では「10 Express」で再配置できます）。
+   FTP 経由でも上部の二択は同じで、「exFATを有効化する」場合はここでは配置せず案内だけを表示し、選択・送信は kaiHEN 起動後の「9 exFAT」で行います。
 7. **導入（オートローダー）** — 手順形式の案内です。kaiHEN 配置済み SD を Switch2 本体へ入れます（通常の microSD では「microSD Express 以外は使えません」という警告が出ますが故障ではなく、HOME ボタンで閉じてください。本体でフォーマットすると kaiHEN が消えます。microSD Express では警告は出ません）。本体はインターネットに接続せず（Wi-Fi の電波はオンのまま、家の Wi-Fi には接続しない）Civ VII で「マルチプレイヤー」→「ワイヤレス」→「マルチプレイヤーゲームを作成」→「＋ ロビーをホストする」でロビーを開きます。オフラインでは Civ VII 自体の動作が凄く遅くなりますが正常です（インターネットには接続せず、そのまま進めてください）。BOOT を押す前にスマホや PC の Wi-Fi 一覧で「N-Hole」が出ているか確認し（出ていなければ USB 挿し直し／RST）、ESP32 の BOOT を 1 回押します。
    本体に `Install finished` が出たら Civ VII を完全終了し、再起動して「ゲームをロード」で kaiHEN 起動を確認します。「ゲームをロード」後の赤い Failed 画面（STATE IS SAFE TO RESTART）は故障ではなく、Civ VII を完全終了→再起動→「ゲームをロード」の繰り返しで通ります（数回かかることがあり、本体再起動も有効）。
    導入はローカル無線でインターネット不要です。Wi-Fi/DNS の前提と、失敗時（セーブ削除で再試行可）の対処も画面に書いてあります。
@@ -136,7 +136,7 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。10 �
    「Install finished」後の ESP32 の扱いは配置方法で変わります（SD 経由は USB を抜いて可、FTP 経由で N-Hole を使う間は電源を入れたまま）。
 8. **アプリ** — SD カード経由では配置済み案内だけを表示します（hbmenu から実行）。
    FTP 経由ではソフトの一覧（名前つきのカード）から入れたいものを選び、「入れる」を押すだけです。
-   画面を開くと一覧を自動で 1 回更新します（一覧取得は PC のネット接続のみで、Switch の IP は不要）。
+   一覧は「5 SD準備」または「10 Express」を開いたときに自動更新されます（ここでは「リストを更新」で手動更新のみ。一覧取得は PC のネット接続のみで、Switch の IP は不要）。
    接続先の Switch IP は手入力します（ounceshell / hbmenu の画面で確認）。
    配布元の最新リリースから `.nro` を取得してキャッシュし、ounceshell の内蔵 FTP で `sdcard/switch` へ送ります。
    カテゴリ絞り込み・名前検索、「リストを更新」（hblist の表を取り込み）、
@@ -151,7 +151,9 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。10 �
    ③「SUCCESS! BootImagePackageExFat flashed... Reboot Switch 2 to enable exFAT!」が出たら **[+] Exit** して本体再起動。
    メニューに戻ってもう一度 [A] を押さないでください（赤字の Receive failed が出て混乱します）。
    再起動後にオフラインで microSD Express の認識を確認します。
-10. **完了** — 以後の起動方法（Civ VII で Load Game → kaiHEN → R 押しで hbmenu。戻すときはセーブ削除）。
+   **注意**: exFAT 有効化後に microSD Express へ切り替える場合は、セットアップに使った microSD の中身をまるごと（`kaihen/`、`switch/`、`hbmenu.nro` などすべて）Express カードへコピーしてください。Express カードが空のままだと kaiHEN は起動しません。また、Civ VII は起動からメニュー操作まで時間がかかることがあります（正常です。機内モードで少し速くなることがあります）。
+10. **Express（任意）** — exFAT 有効化後、kaiHEN 一式と選んだソフトだけを microSD Express（exFAT、フォーマットなし）へ再配置し、カードの中身を○/×で確認します。この画面にもソフトリストがあり（「5 SD準備」と同じ一覧・同じ選択、開いたときに自動更新）、チェックしたソフトも再配置ボタン 1 回で一緒に配置されます。Express カードが空のままだと kaiHEN は起動しません（microSD の中身をまるごと手動コピーしても同じです）。
+11. **完了** — 以後の起動方法（Civ VII で Load Game → kaiHEN → R 押しで hbmenu。戻すときはセーブ削除）。
 
 ### 表示言語
 
@@ -247,7 +249,7 @@ PC 側の送信処理はありません。「7 導入」は手順案内と自己
 - **導入**: GitHub Releases API（`/releases/latest`）で最新リリースを解決 → `.nro` を優先、無ければ `.zip` を取得して
   中の `.nro` を選ぶ → サイズ検証 → キャッシュ（`cache/apps/<id>/`、同名・同サイズなら再ダウンロードしない）→
   SD 経由は `/switch/` へ配置、FTP 経由は `STOR` で `sdcard/switch/<ファイル名>` へ送信。
-  「8 アプリ」画面を開くと一覧を自動で 1 回更新します（一覧取得は PC のネット接続のみで Switch の IP は不要）。
+  「5 SD準備」または「10 Express」画面を開くと一覧を自動更新します（「8 アプリ」は手動更新のみ。一覧取得は PC のネット接続のみで Switch の IP は不要）。
   進捗はダウンロード % と送信 % を分けて表示し、失敗理由（配布物なし／サイズ不一致／FTP 失敗）はカードと進捗欄に出します。
   完了後はカードの状態が「導入済み」になり、次回の接続テスト時に `LIST` の結果からも判定されます。
 - **FTP**: 接続先 IP は「8 アプリ」/「9 exFAT」で手入力（両画面で共有）、ポート既定 **1337**、ユーザー / パスワード既定 `anonymous` / 空（画面で変更可）。
@@ -310,7 +312,7 @@ FTP のポート・認証は実機で未確認です（`ounceshell` の既定値
 ## 画面構成
 
 - 上部バー: 左にブランドとサブタイトル、右に言語切替
-- その下: 横並びのステップチップ（1〜10、現在地を塗りで強調）
+- その下: 横並びのステップチップ（1〜11、現在地を塗りで強調）
 - 中央: 最大幅 720px の単一カラム。角丸 14px のカードに見出し・説明・本文
 - フッタ: 左に短いヒント、右に「戻る / 次へ」
 
@@ -396,7 +398,7 @@ src/CivSetupWizard/
     Autoloader/           Civ-Autoloader パッケージ検証と鍵 blob（WinForms 非依存）
       AutoloaderPackage.cs  zip/フォルダ検証（SHA256SUMS・上限・トラバーサル対策）
       ProdKeys.cs           必要な鍵 4 つの読み取りと keys blob 生成（値は出さない）
-    Localization/         言語判定・リソース表（ja/en/es/zh/pt）・メッセージ型
+    Localization/         言語判定・リソース表（ja/en/es/zh/pt/ko）・メッセージ型
     Settings/             表示言語・prod.keys パス・配置経路の保存（settings.json）
     Placement/            配置経路（SD カード経由 / FTP 経由）と追加配置計画
     GitHubRelease.cs      リリース JSON 解析
@@ -428,7 +430,7 @@ src/CivSetupWizard/
     WizardPage.cs         ページ基底（言語切替で作り直す）
     MainForm.cs           枠・ナビゲーション
     HomebrewCard.cs       一覧カードの枠
-    Pages/                10 ステップ分の画面
+    Pages/                11 ステップ分の画面
 tests/CivSetup.Core.Tests/  ロジックのコンソールテスト
 ```
 
@@ -450,7 +452,7 @@ tests/CivSetup.Core.Tests/  ロジックのコンソールテスト
   FTP 経由のインストーラー送信は未検証です。
 - **90DNS の IP アドレス**: 広く公開されている値を初期表示しています。**必ず配布元の最新値を確認してください。**
 - **OS 言語の自動判定**: 日本語 Windows での実測は未実施（判定ロジックは単体テスト済み）。
-- **画面スケーリング**: レイアウトは固定寸法（1000×700）で、Windows の表示スケール 125 / 150% での見た目は未確認です。
+- **画面スケーリング**: レイアウトは固定寸法（1000×770）で、Windows の表示スケール 125 / 150% での見た目は未確認です。
 
 また、GitHub API のレート制限（未認証）に当たった場合はフォールバック URL を使用します。
 

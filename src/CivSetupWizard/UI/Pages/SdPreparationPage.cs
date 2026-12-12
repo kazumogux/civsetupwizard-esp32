@@ -26,7 +26,13 @@ internal sealed class SdPreparationPage : WizardPage
 {
     private readonly HttpDownloader _downloader;
     private readonly SettingsStore _settings = SettingsStore.CreateDefault();
-    private readonly IReadOnlyList<HomebrewApp> _catalog;
+    // 共有カタログ（同梱＋hblist 更新結果）。入場時に 1 回だけ自動更新する。
+    private IReadOnlyList<HomebrewApp> Catalog => HomebrewResources.Catalog
+        .Where(app => HomebrewStateResolver.AvailabilityOf(app) ==
+                      HomebrewAvailability.Installable)
+        .ToList();
+    private Msg? _catalogStatusMessage;
+    private Color _catalogStatusColor = Theme.Muted;
     private readonly HashSet<string> _selectedAppIds = new(StringComparer.OrdinalIgnoreCase);
     private string? _localNroPath;
     // 手動確認チェック（ユーザーがこのセッションで自分で入れたものだけ）。
@@ -69,9 +75,6 @@ internal sealed class SdPreparationPage : WizardPage
     public SdPreparationPage(HttpDownloader downloader)
     {
         _downloader = downloader;
-        _catalog = HomebrewResources.LoadCatalog()
-            .Where(app => HomebrewStateResolver.AvailabilityOf(app) == HomebrewAvailability.Installable)
-            .ToList();
         // exFAT ファイルの選択・配置は次の「6 exFATファイル」ページで行う。
     }
 
@@ -101,10 +104,47 @@ internal sealed class SdPreparationPage : WizardPage
 
     public override void OnEnter()
     {
+        // 「10 Express」でソフト選択を変えた場合に備え、共有選択を取り込む。
+        _selectedAppIds.Clear();
+        _selectedAppIds.UnionWith(PlacementSession.SelectedAppIds);
         RefreshCacheState();
         if (!_busy)
         {
             RescanDrives();
+        }
+
+        // ソフトリストはここで入場時に 1 回だけ自動更新する（非ブロッキング。
+        // 失敗したら同梱リストのまま。「8 アプリ」は手動更新のみ）。
+        if (!_busy && HomebrewCatalogSession.TryBeginAutoRefresh())
+        {
+            _ = RefreshCatalogAsync();
+        }
+    }
+
+    /// <summary>hblist からソフトリストを自動更新する。選択中のチェックは保持する。</summary>
+    private async Task RefreshCatalogAsync()
+    {
+        _catalogStatusMessage = Msg.Of("apps.list.refreshing");
+        _catalogStatusColor = Theme.Muted;
+        Post(ApplyLanguage);
+        HomebrewResources.CatalogRefreshResult result;
+        try
+        {
+            result = await HomebrewResources.RefreshCatalogAsync(CancellationToken.None)
+                .ConfigureAwait(true);
+        }
+        finally
+        {
+            HomebrewCatalogSession.EndRefresh();
+        }
+        _catalogStatusMessage = result.Ok
+            ? Msg.Of("apps.list.updated", result.Count, result.Added)
+            : Msg.Of("apps.list.failed", result.Error ?? "HTTP");
+        _catalogStatusColor = result.Ok ? Theme.Accent : Theme.Danger;
+        // 配置中は組み直さない（状況表示は次の組み直しで出る）。
+        if (!_busy)
+        {
+            Post(ApplyLanguage);
         }
     }
 
@@ -282,7 +322,7 @@ internal sealed class SdPreparationPage : WizardPage
         var s2Box = Theme.CheckBox(L.T("sd.s2.check"));
         s2Box.Checked = _includeS2;
         s2Box.Enabled = !_busy;
-        s2Box.CheckedChanged += (_, _) => _includeS2 = s2Box.Checked;
+        s2Box.CheckedChanged += (_, _) => { _includeS2 = s2Box.Checked; RecordSelections(); };
         stack.Add(s2Box, 26, 10);
 
         var cacheLabel = Theme.Label(CacheStatusText(), 8.9f, FontStyle.Regular,
@@ -297,8 +337,21 @@ internal sealed class SdPreparationPage : WizardPage
         if (PlacementSession.IsSdRoute)
         {
             stack.AddSection(L.T("sd.apps.title"), 4);
-            stack.AddSmall(L.T("sd.apps.note"), 6);
-            foreach (var app in _catalog)
+            stack.AddSmall(L.T("sd.apps.note"), 4);
+            stack.AddSmall(L.T("sd.apps.autoNote"), 4);
+            if (_catalogStatusMessage is { } catalogStatus)
+            {
+                var statusLabel = Theme.Label(
+                    L.Format(catalogStatus), 8.9f, FontStyle.Regular, _catalogStatusColor);
+                stack.Add(statusLabel,
+                    Math.Max(20, StackLayout.Measure(statusLabel.Text, stack.Width, statusLabel.Font)), 6);
+            }
+            else
+            {
+                stack.Space(2);
+            }
+
+            foreach (var app in Catalog)
             {
                 var appBox = Theme.CheckBox($"{app.Name}（{app.SourceText}）");
                 appBox.Checked = _selectedAppIds.Contains(app.Id);
@@ -314,6 +367,8 @@ internal sealed class SdPreparationPage : WizardPage
                     {
                         _selectedAppIds.Remove(captured.Id);
                     }
+
+                    RecordSelections();
 
                     InvalidatePlacement();
                 };
@@ -397,6 +452,10 @@ internal sealed class SdPreparationPage : WizardPage
     /// 配置対象の選択が変わったら、「5 SD card」の配置記録だけを取り消す。
     /// 「6 exFATファイル」の記録は独立しているので消さない。
     /// </summary>
+    /// <summary>「10 Express」再配置へ選択内容（ソフト・手元 .nro・S2）を引き継ぐ。</summary>
+    private void RecordSelections() =>
+        PlacementSession.SetSdSelections(_selectedAppIds, _localNroPath, _includeS2);
+
     private void InvalidatePlacement()
     {
         var hadRecord = PlacementSession.PlacedFiles.Count > 0;
@@ -464,6 +523,7 @@ internal sealed class SdPreparationPage : WizardPage
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
             _localNroPath = dialog.FileName;
+            RecordSelections();
             InvalidatePlacement();
             ApplyLanguage();
         }
@@ -861,6 +921,7 @@ internal sealed class SdPreparationPage : WizardPage
             return;
         }
 
+        RecordSelections();
         _busy = true;
         _cts = new CancellationTokenSource();
         _installProgressValue = 0;
@@ -901,7 +962,7 @@ internal sealed class SdPreparationPage : WizardPage
             var extraCandidates = new List<(string SourcePath, bool IsExFatInstaller)>();
             if (PlacementSession.IsSdRoute)
             {
-                foreach (var app in _catalog.Where(a => _selectedAppIds.Contains(a.Id)))
+                foreach (var app in Catalog.Where(a => _selectedAppIds.Contains(a.Id)))
                 {
                     SetInstallStatus(Msg.Of("sd.apps.downloading", app.Name), Theme.Muted);
                     var fetched = await HomebrewInstaller.FetchNroAsync(
