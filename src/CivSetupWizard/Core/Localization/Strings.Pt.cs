@@ -549,6 +549,7 @@ public static partial class Strings
             ["s3.pkg.downloading"] = "Baixando o pacote oficial… {0}%",
             ["s3.pkg.downloadFailed"] = "O download automático falhou. Tente de novo ou escolha o zip manualmente.",
             ["s3.cancel"] = "Cancelar",
+            ["s3.start"] = "Iniciar",
             ["s3.autoDetecting"] = "Procurando um ESP32-S3 em {0}…",
             ["s3.autoDetected"] = "{1} (flash {2}) encontrado em {0}. Esta porta está pronta para gravar.",
             ["s3.autoDetectSkip"] = "Nenhum ESP32-S3 confirmado em {0}.",

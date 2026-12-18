@@ -550,6 +550,7 @@ public static partial class Strings
             ["s3.pkg.downloading"] = "正在下载官方软件包… {0}%",
             ["s3.pkg.downloadFailed"] = "自动下载失败。请重试，或手动选择 zip。",
             ["s3.cancel"] = "取消",
+            ["s3.start"] = "开始",
             ["s3.autoDetecting"] = "正在检查 {0} 上是否有 ESP32-S3…",
             ["s3.autoDetected"] = "在 {0} 上找到 {1}（flash {2}）。这个端口可以烧录了。",
             ["s3.autoDetectSkip"] = "在 {0} 上没有确认到 ESP32-S3。",

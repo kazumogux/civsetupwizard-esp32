@@ -567,6 +567,7 @@ public static partial class Strings
             ["s3.pkg.downloading"] = "공식 패키지를 다운로드하는 중… {0}%",
             ["s3.pkg.downloadFailed"] = "자동 다운로드에 실패했습니다. 다시 시도하거나 zip을 수동으로 고르세요.",
             ["s3.cancel"] = "취소",
+            ["s3.start"] = "시작",
             ["s3.autoDetecting"] = "{0}에서 ESP32-S3를 확인하는 중…",
             ["s3.autoDetected"] = "{0}에서 {1}(플래시 {2})을(를) 찾았습니다. 이 포트는 쓸 준비가 되었습니다.",
             ["s3.autoDetectSkip"] = "{0}에서 ESP32-S3가 확인되지 않았습니다.",

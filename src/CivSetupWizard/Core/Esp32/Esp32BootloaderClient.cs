@@ -76,7 +76,8 @@ public sealed class Esp32BootloaderClient
             else
             {
                 waitingCallback?.Invoke(Msg.Of("esp.waitingBoot"));
-                if (!TrySync(20, 500, cancellationToken))
+                // 案内バナーの表示に合わせ、約15秒間は同期を試し続ける。
+                if (!TrySync(28, 500, cancellationToken))
                 {
                     throw new Esp32Exception(
                         Msg.Of("esp.noResponse"),

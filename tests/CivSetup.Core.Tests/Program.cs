@@ -240,7 +240,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v0.2.1", AppVersion.Display, "version display");
+            Equal("v0.2.2", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -2101,6 +2101,11 @@ internal static class Program
                     .GetAwaiter().GetResult();
                 Equal(migrated, got, "reuse migrated");
                 Equal(0, calls, "no download");
+                // 移行は移動: 旧側に残らないので、新側を消したら復活しない
+                False(File.Exists(Path.Combine(legacyDir, "t.bin")), "legacy removed after migration");
+                File.Delete(migrated);
+                False(cache.TryGetCached(asset, out _), "deleted cache is not cached");
+                False(File.Exists(migrated), "deleted cache does not resurrect");
             }
             finally
             {

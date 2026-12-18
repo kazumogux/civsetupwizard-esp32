@@ -147,10 +147,14 @@ public sealed class PinnedDownloadCache
         path = CachePath(asset);
         if (File.Exists(path) && Sha256Verifier.Matches(path, asset, out _))
         {
+            // 旧保存先に同じファイルが残っていると、新保存先を消しても
+            // 移行で復活してしまうため、重複は掃除する。
+            DeleteLegacyCopy(asset);
             return true;
         }
 
         // 旧保存先（%LOCALAPPDATA% 側）に一致するキャッシュがあれば移行する。
+        // コピーではなく移動にして、後で新保存先を消したら復活しないようにする。
         if (_legacyCacheDirectory is not null)
         {
             var legacyPath = Path.Combine(_legacyCacheDirectory, asset.FileName);
@@ -160,7 +164,13 @@ public sealed class PinnedDownloadCache
                 {
                     Directory.CreateDirectory(_cacheDirectory);
                     File.Copy(legacyPath, path, overwrite: true);
-                    return Sha256Verifier.Matches(path, asset, out _);
+                    if (!Sha256Verifier.Matches(path, asset, out _))
+                    {
+                        return false;
+                    }
+
+                    DeleteLegacyCopy(asset);
+                    return true;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -170,6 +180,27 @@ public sealed class PinnedDownloadCache
         }
 
         return false;
+    }
+
+    private void DeleteLegacyCopy(PinnedAsset asset)
+    {
+        if (_legacyCacheDirectory is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var legacyPath = Path.Combine(_legacyCacheDirectory, asset.FileName);
+            if (File.Exists(legacyPath))
+            {
+                File.Delete(legacyPath);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 掃除失敗でキャッシュ判定自体は失敗させない。
+        }
     }
 
     /// <summary>キャッシュがピンと一致すれば再利用し、無ければ取得して照合する。</summary>

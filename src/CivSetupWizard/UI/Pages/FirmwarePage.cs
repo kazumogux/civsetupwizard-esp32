@@ -56,6 +56,9 @@ internal sealed class FirmwarePage : WizardPage
     private Panel? _banner;
     private Label? _bannerLabel;
     private Button? _bannerCancel;
+    private Button? _bannerStart;
+    private bool _bannerShowStart;
+    private TaskCompletionSource<bool>? _bootWait;
     private System.Windows.Forms.Timer? _bannerTimer;
     private Msg? _bannerMessage;
     private int _bannerCountdown;
@@ -78,17 +81,21 @@ internal sealed class FirmwarePage : WizardPage
         if (!_restoredSavedState)
         {
             _restoredSavedState = true;
-            TryRestoreCachedPackage();
             TryRestoreSavedKeys();
         }
 
-        if (!_busy && _device is null)
+        // キャッシュは入場のたびに実ファイルで再確認する
+        // （フォルダで消した場合に「キャッシュ済み」のまま残らないように）。
+        if (!_busy)
         {
-            _ = RescanAndAutoDetectAsync();
+            RefreshPackageCacheState();
         }
-        else if (!_busy)
+
+        if (!_busy)
         {
-            Rescan();
+            // 検出済みでも、入場のたびにポート再検出＋デバイス再検出を行う
+            // （ボードを挿し替えた場合に前の検出結果が残らないように）。
+            _ = RescanAndAutoDetectAsync();
         }
     }
 
@@ -322,10 +329,14 @@ internal sealed class FirmwarePage : WizardPage
         }
     }
 
-    /// <summary>キャッシュ済み公式パッケージがあれば自動で選択済みにする。</summary>
-    private void TryRestoreCachedPackage()
+    /// <summary>
+    /// 公式パッケージのキャッシュ状態を実ファイル（存在＋サイズ＋SHA-256）で
+    /// 再確認する。手動選択したパッケージには触らない。キャッシュが消えていれば
+    /// 選択も解除して「キャッシュなし」にし、自動ダウンロードに戻す。
+    /// </summary>
+    private void RefreshPackageCacheState()
     {
-        if (_package is not null)
+        if (_package is not null && !_packageFromCache)
         {
             return;
         }
@@ -333,6 +344,12 @@ internal sealed class FirmwarePage : WizardPage
         var downloader = new PinnedDownloader();
         if (!downloader.TryGetCached(PinnedAssets.Esp32Package, out var path))
         {
+            _package = null;
+            _packageInvalid = false;
+            _packageFromCache = false;
+            _packageMessage = Msg.Of("dl.cache.none", PinnedAssets.Esp32Package.FileName,
+                PinnedAssets.Esp32Package.SizeText, downloader.CacheDirectory);
+            _packageColor = Theme.Muted;
             return;
         }
 
@@ -485,10 +502,41 @@ internal sealed class FirmwarePage : WizardPage
 
     // ---- 案内バナー（BOOT+RST 誘導・自動確認中のキャンセル） ----
 
-    private void ShowBanner(Msg message, int countdownSeconds = 0)
+    private const int BootPromptWaitSeconds = 15;
+
+    /// <summary>
+    /// BOOT + RST の案内バナーを出し、実際に15秒しっかり待ってから次へ進む。
+    /// 自動リセットが効くボードでも即座に接続へ進まないので、
+    /// 利用者が手動で BOOT + RST を押す時間が確保できる。
+    /// 準備ができたら「開始」で待たずに進める。「キャンセル」で中断する。
+    /// 15秒経過しても自動で開始する。
+    /// </summary>
+    private async Task WaitBootPromptAsync(CancellationToken token)
+    {
+        _bootWait = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: BootPromptWaitSeconds, showStart: true);
+        try
+        {
+            var delay = Task.Delay(TimeSpan.FromSeconds(BootPromptWaitSeconds), token);
+            var finished = await Task.WhenAny(_bootWait.Task, delay).ConfigureAwait(true);
+            if (finished == delay)
+            {
+                // キャンセル時はここで OperationCanceledException になる。
+                await delay.ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            _bootWait = null;
+            HideBanner();
+        }
+    }
+
+    private void ShowBanner(Msg message, int countdownSeconds = 0, bool showStart = false)
     {
         _bannerMessage = message;
         _bannerCountdown = countdownSeconds;
+        _bannerShowStart = showStart;
         EnsureBanner();
         UpdateBannerText();
         _banner!.Visible = true;
@@ -507,6 +555,7 @@ internal sealed class FirmwarePage : WizardPage
         _bannerTimer?.Stop();
         _bannerMessage = null;
         _bannerCountdown = 0;
+        _bannerShowStart = false;
         if (_banner is not null)
         {
             _banner.Visible = false;
@@ -545,6 +594,7 @@ internal sealed class FirmwarePage : WizardPage
             _banner = null;
             _bannerLabel = null;
             _bannerCancel = null;
+            _bannerStart = null;
         }
 
         _banner = new Panel
@@ -555,9 +605,14 @@ internal sealed class FirmwarePage : WizardPage
             Visible = false,
         };
         _bannerLabel = Theme.Label(string.Empty, 11f, FontStyle.Bold, Theme.AccentDark);
-        _bannerLabel.Bounds = new Rectangle(16, 12, 540, 80);
+        _bannerLabel.Bounds = new Rectangle(16, 12, 404, 80);
         _bannerLabel.AutoSize = false;
         _banner.Controls.Add(_bannerLabel);
+        _bannerStart = Theme.PrimaryButton(L.T("s3.start"));
+        _bannerStart.Bounds = new Rectangle(436, 34, 112, 36);
+        _bannerStart.Visible = _bannerShowStart;
+        _bannerStart.Click += (_, _) => _bootWait?.TrySetResult(true);
+        _banner.Controls.Add(_bannerStart);
         _bannerCancel = Theme.SecondaryButton(L.T("s3.cancel"));
         _bannerCancel.Bounds = new Rectangle(572, 34, 112, 36);
         _bannerCancel.Click += (_, _) => _cts?.Cancel();
@@ -769,12 +824,12 @@ internal sealed class FirmwarePage : WizardPage
         UpdateWriteButton();
         UpdateDeviceLabel();
         SetStatusMessage(Msg.Of("esp.connecting", portName), Theme.Muted);
-        ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: 15);
         RaiseStateChanged();
 
         var token = _cts.Token;
         try
         {
+            await WaitBootPromptAsync(token).ConfigureAwait(true);
             var (device, baud) = await Task.Run(
                 () =>
                 {
@@ -788,7 +843,7 @@ internal sealed class FirmwarePage : WizardPage
                             SetStatusMessage(message, Theme.Muted);
                             if (message.Key == "esp.waitingBoot")
                             {
-                                ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: 12);
+                                ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: BootPromptWaitSeconds);
                             }
                         }),
                         token);
@@ -873,7 +928,6 @@ internal sealed class FirmwarePage : WizardPage
         }
 
         SetStatusMessage(Msg.Of("esp.validating"), Theme.Muted);
-        ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: 15);
         UpdateWriteButton();
         RaiseStateChanged();
 
@@ -892,6 +946,9 @@ internal sealed class FirmwarePage : WizardPage
 
         try
         {
+            // BOOT + RST の案内を出し、実際に30秒待ってから書き込みを始める。
+            await WaitBootPromptAsync(_cts.Token).ConfigureAwait(true);
+
             var outcome = await _installer.FlashAsync(
                 portName,
                 package,
@@ -903,7 +960,7 @@ internal sealed class FirmwarePage : WizardPage
                     SetStatusMessage(message, Theme.Muted);
                     if (message.Key == "esp.waitingBoot")
                     {
-                        ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: 12);
+                        ShowBanner(Msg.Of("s3.banner.boot"), countdownSeconds: BootPromptWaitSeconds);
                     }
                     else if (message.Key is "esp.erasing" or "esp.writingImage"
                              or "esp.writingKeys" or "esp.verifyingImage"
@@ -1084,6 +1141,8 @@ internal sealed class FirmwarePage : WizardPage
             _downloading = false;
             _cts?.Dispose();
             _cts = null;
+            // 失敗・キャンセルでキャッシュが消えていたら表示も実態に合わせる。
+            RefreshPackageCacheState();
             UpdateWriteButton();
             RaiseStateChanged();
             ApplyLanguage();
