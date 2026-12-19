@@ -48,9 +48,11 @@ jobs:
         with:
           name: CivSetupWizard-ESP32-win-x64
           path: publish/lightweight
+          retention-days: 1
 
       - name: Upload self-contained artifact
         uses: actions/upload-artifact@v4
         with:
           name: CivSetupWizard-ESP32-win-x64-selfcontained
           path: publish/selfcontained
+          retention-days: 1
