@@ -448,6 +448,7 @@ public static partial class Strings
             ["express.body"] = "exFAT를 활성화하면 microSD Express(exFAT)로 바꿔 쓸 수 있습니다. 하지만 Express 카드가 비어 있으면 kaiHEN이 실행되지 않습니다. 여기서 kaiHEN 세트와 선택한 앱만 Express 카드에 한 번에 다시 배치할 수 있습니다(exFAT 파일은 활성화 후에는 필요 없습니다). 설치에 쓴 microSD 내용을 통째로 수동 복사해도 됩니다.",
             ["express.notRecorded"] = "이 세션에는 exFAT 활성화가 기록되어 있지 않습니다. 본체에서 이미 exFAT를 활성화했다면 아래 체크를 넣어 다시 배치할 수 있습니다. exFAT를 활성화하지 않은 본체에서는 Express 카드(exFAT)를 쓸 수 없습니다.",
             ["express.exfatCheck"] = "본체는 exFAT 활성화가 완료되었습니다",
+            ["express.exfatNote"] = "이 카드를 사용하려면 이 확인이 필요합니다. exFAT가 활성화되지 않은 본체에서는 kaiHEN이 부팅되지 않습니다.",
             ["express.noFormat"] = "이 단계에서는 포맷하지 않습니다. Express 카드는 exFAT 그대로 사용합니다. Express 카드를 PC에 꽂고 드라이브를 선택하세요.",
             ["express.drive.exfatOk"] = "exFAT입니다. 이 Express 카드에 다시 배치할 수 있습니다.",
             ["express.drive.fat32Warn"] = "FAT32입니다. Express 카드는 보통 exFAT여야 합니다. 설치에 쓴 microSD를 잘못 고른 것 아닌가요? 정말 이 카드에 배치하려면 아래 체크를 켜세요.",
@@ -536,10 +537,10 @@ public static partial class Strings
             ["keys.fileMissing"] = "prod.keys를 찾을 수 없습니다: {0}",
             ["keys.fileTooLarge"] = "prod.keys가 너무 큽니다: {0}",
             ["keys.fileRead"] = "prod.keys를 읽을 수 없습니다: {0} ({1})",
-            ["s5.body"] = "kaiHEN(고정 버전 20261208.1)을 자동으로 내려받아 SD 카드에 설치합니다. 기존 kaihen/ 폴더는 먼저 옆으로 옮깁니다. 최소한 다음 파일이 설치됩니다:",
+            ["s5.body"] = "kaiHEN(고정 버전 20261219.1)을 자동으로 내려받아 SD 카드에 설치합니다. 기존 kaihen/ 폴더는 먼저 옆으로 옮깁니다. 최소한 다음 파일이 설치됩니다:",
             ["s5.files"] =
                 "/hbmenu.nro\r\n" +
-                "/kaihen/bootstrap.bin\r\n" +
+                "/kaihen/bin/bootstrap.bin\r\n" +
                 "/kaihen/bin/hen/main\r\n" +
                 "/kaihen/bin/ro/main\r\n" +
                 "/kaihen/bin/game/main",
@@ -555,7 +556,8 @@ public static partial class Strings
                 "저장 위치: {2}",
             ["dl.cache.none"] = "캐시 없음: {0}({1})은(는) 아직 다운로드되지 않았습니다. 캐시 폴더: {2}",
             ["s3.pkg.redownload"] = "다시 다운로드",
-            ["sd.cache.status"] = "다운로드 데이터: kaiHEN {0} / S2.nro {1} (저장 위치: {2})",
+            ["sd.pin.line"] = "설치할 kaiHEN: {0}(SeanHeuc 포크, 고정) / Civ-Autoloader: {1}",
+["sd.cache.status"] = "다운로드 데이터: kaiHEN {0} / S2.nro {1} (저장 위치: {2})",
             ["sd.cache.yes"] = "캐시됨 (재사용)",
             ["sd.cache.no"] = "다운로드되지 않음",
             ["dl.pin.cacheStale"] = "캐시된 {0}이(가) 일치하지 않아 다시 다운로드합니다.",
@@ -586,6 +588,7 @@ public static partial class Strings
             ["sd.drive.fat32ok"] = "FAT32. exFAT 활성화 전에도 작동합니다.",
             ["sd.drive.exfatWarn"] = "exFAT. 본체에서 읽으려면 이미 exFAT가 활성화되어 있어야 합니다. 그렇지 않다면 아래에서 FAT32로 포맷하는 것을 고려하세요(모든 데이터가 지워집니다).",
             ["sd.drive.exfatCheck"] = "본체에서 이미 exFAT가 활성화되어 있습니다",
+            ["sd.drive.exfatNote"] = "이 카드를 사용하려면 이 확인이 필요합니다. exFAT가 활성화되지 않은 본체에서는 kaiHEN이 부팅되지 않습니다.",
             ["sd.drive.otherFs"] = "예상하지 못한 파일 시스템 {0}. 아래에서 FAT32로 포맷할 수 있습니다(모든 데이터가 지워집니다).",
             ["sd.drive.showAll"] = "모든 드라이브 표시 (SD 리더가 고정 드라이브로 나타나는 경우)",
             ["sd.drive.fixedWarn"] = "고정 드라이브로 표시됩니다. 이것이 정말 SD 카드인지 확인하세요. 설치는 가능하지만, 실수로 지우는 것을 막기 위해 여기서는 포맷이 비활성화되어 있습니다.",

@@ -33,13 +33,13 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 - **一切后果自负**，作者不对损坏或数据丢失负责。
 - 本工具**不自制 exploit 或 payload**。它下载固定版本的官方
   [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader) ESP32
-  包（v1.6.1-beta），用 SHA-256 固定值和 zip 内的 `SHA256SUMS` 验证后写入。
+  包（v1.7.0-beta），用 SHA-256 固定值和 zip 内的 `SHA256SUMS` 验证后写入。
   固件不随工具打包（其 ESP32 LDN 传输部分为 GPL-3.0-only/AGPL-3.0，许可证
   文本在 `third_party/Civ-Autoloader/`）。也可以手动选择软件包。
 - 第 7 步会**覆盖当前用户的 Civ VII 存档**，且没有自动备份。请使用没有
   进度的其他用户。删除存档即可恢复主机状态，也可以反复重新安装。
 - **kaiHEN 不随工具打包**，但向导会下载固定版本（SeanHeuc/kaihen fork
-  20261208.1，SHA-256 验证）并安装到可移动 SD 卡。已有的 `kaihen/` 文件夹会
+  20261219.1，SHA-256 验证）并安装到可移动 SD 卡。已有的 `kaihen/` 文件夹会
   带时间戳移开；系统/网络驱动器会被阻止。第 5 步可经明确确认后格式化
   FAT32（会清空整张卡）。
 - **prod.keys 必须是你自己的**（从你的 Switch 1 提取）。只读取 LDN 所需的

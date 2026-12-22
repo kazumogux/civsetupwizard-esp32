@@ -187,6 +187,10 @@ internal sealed class SdPreparationPage : WizardPage
     {
         stack.AddBody(L.T("s5.body"), 10);
         stack.AddNotice(L.T("s5.files"), 10);
+        var pinLabel = Theme.Label(
+            L.F("sd.pin.line", PinnedAssets.Kaihen.Version, PinnedAssets.Esp32Package.Version),
+            9.2f, FontStyle.Bold, Theme.Accent);
+        stack.Add(pinLabel, Math.Max(22, StackLayout.Measure(pinLabel.Text, stack.Width, pinLabel.Font)), 10);
         stack.AddSmall(L.T("s5.note"), 14);
 
         // 配置経路の選択（SD カード経由 / FTP 経由）。選択は設定に保存する。
@@ -243,7 +247,9 @@ internal sealed class SdPreparationPage : WizardPage
 
         if (SelectedVerdict == DriveVerdict.NeedsExFatConfirmation)
         {
-            var exFatBox = Theme.CheckBox(L.T("sd.drive.exfatCheck"));
+            // 必須の確認が埋もれて見逃されないよう、目立つボックスで出す。
+            stack.AddCheckNotice(
+                L.T("sd.drive.exfatCheck"), L.T("sd.drive.exfatNote"), out var exFatBox, 8);
             exFatBox.Checked = _exFatConfirmed;
             exFatBox.Enabled = !_busy;
             exFatBox.CheckedChanged += (_, _) =>
@@ -251,7 +257,6 @@ internal sealed class SdPreparationPage : WizardPage
                 _exFatConfirmed = exFatBox.Checked;
                 UpdateInstallButton();
             };
-            stack.Add(exFatBox, 26, 8);
         }
 
         // FAT32 フォーマット（破壊的: リムーバブルのみ＋ドライブ文字入力の明示確認）

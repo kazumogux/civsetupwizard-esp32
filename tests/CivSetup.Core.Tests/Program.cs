@@ -240,7 +240,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v0.2.2", AppVersion.Display, "version display");
+            Equal("v0.2.3", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -598,13 +598,13 @@ internal static class Program
             Directory.CreateDirectory(dir);
             try
             {
-                var zipPath = Path.Combine(dir, "Civ-Autoloader-esp32-1.6.1-beta.zip");
+                var zipPath = Path.Combine(dir, "Civ-Autoloader-esp32-1.7.0-beta.zip");
                 WriteTestPackage(zipPath);
                 var package = AutoloaderPackage.TryLoad(zipPath, out var error);
                 NotNull(package, "loaded: " + error.Key);
-                Equal("1.6.1-beta", package!.Version, "version");
+                Equal("1.7.0-beta", package!.Version, "version");
                 Equal(5, package.Images.Count, "images");
-                Equal(0x510000L, ProdKeys.KeysOffset, "keys offset");
+                Equal(0x390000L, ProdKeys.KeysOffset, "keys offset");
                 True(package.Images.Any(i => i.Name == "blob_tpl.bin" && i.Offset == 0x110000), "blob_tpl offset");
             }
             finally
@@ -647,7 +647,7 @@ internal static class Program
         Test("展開フォルダからも読み込める", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"),
-                "Civ-Autoloader-esp32-1.6.1-beta");
+                "Civ-Autoloader-esp32-1.7.0-beta");
             Directory.CreateDirectory(dir);
             try
             {
@@ -662,7 +662,7 @@ internal static class Program
                 File.WriteAllText(Path.Combine(dir, "SHA256SUMS"), string.Join("\n", sums));
                 var package = AutoloaderPackage.TryLoad(dir, out var error);
                 NotNull(package, "loaded: " + error.Key);
-                Equal("1.6.1-beta", package!.Version, "version");
+                Equal("1.7.0-beta", package!.Version, "version");
             }
             finally
             {
@@ -704,8 +704,8 @@ internal static class Program
                 .ToArray();
             var gaps = Esp32FlashPlan.EraseGaps(regions);
             var covered = regions.Sum(r => r.EraseEnd - r.Offset) + gaps.Sum(g => g.Size);
-            Equal(0x510000L + 0x1000, covered, "coverage up to keys sector end");
-            False(gaps.Any(g => g.Offset >= 0x510000), "no tail gap after keys");
+            Equal(0x390000L + 0x1000, covered, "coverage up to keys sector end");
+            False(gaps.Any(g => g.Offset >= 0x390000), "no tail gap after keys");
             // ギャップと領域が重ならない
             foreach (var gap in gaps)
             {
@@ -2011,8 +2011,11 @@ internal static class Program
 
         Test("ピンは固定バージョン・URL・SHA-256 を持つ（latest 追従なし）", () =>
         {
-            Equal("1.6.1-beta", PinnedAssets.Esp32Package.Version, "esp32 version");
-            Equal("20261208.1", PinnedAssets.Kaihen.Version, "kaihen version");
+            Equal("1.7.0-beta", PinnedAssets.Esp32Package.Version, "esp32 version");
+            Equal("20261219.1", PinnedAssets.Kaihen.Version, "kaihen version");
+            Equal(21_005_617, PinnedAssets.Kaihen.Size, "kaihen size");
+            Equal("8ca005f6e496b94eed6293eba591dc8fcd667289fcc6f699f90019db43a3cd68",
+                PinnedAssets.Kaihen.Sha256, "kaihen sha256");
             foreach (var asset in PinnedAssets.All)
             {
                 True(asset.Url.StartsWith("https://github.com/SeanHeuc/", StringComparison.Ordinal), asset.Id + " url");
@@ -2418,6 +2421,38 @@ internal static class Program
             }
         });
 
+        Test("新配布物（bootstrap.bin が kaihen/bin/ 配下）も計画でき、カード確認は新旧どちらの配置でも complete", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
+            var target = Path.Combine(dir, "sd");
+            Directory.CreateDirectory(target);
+            var zip = Path.Combine(dir, "kaihen.zip");
+            WriteKaihenZip(zip, includeBootstrapInSdcard: true, bootstrapInBin: true);
+            try
+            {
+                var plan = KaihenPackage.TryPlan(zip, target, out var error);
+                NotNull(plan, "plan: " + error.Key);
+                True(plan!.Files.Any(f => f.RelativePath == "kaihen/bin/bootstrap.bin"), "bootstrap in bin planned");
+
+                var s2 = Path.Combine(dir, "Civ-Autoloader-S2.nro");
+                File.WriteAllText(s2, "s2");
+                var result = SdCardInstaller.Install(
+                    zip, plan, target, s2, new DateTime(2026, 12, 22, 15, 0, 0),
+                    null, null, CancellationToken.None);
+                True(result.Ok, "install ok: " + result.Message.Key);
+                True(KaihenCardCheck.CheckCard(target).Complete, "card complete (new layout)");
+
+                // 旧配置だけのカードも complete になる（旧版で導入した利用者向け）。
+                File.Delete(Path.Combine(target, "kaihen", "bin", "bootstrap.bin"));
+                File.WriteAllText(Path.Combine(target, "kaihen", "bootstrap.bin"), "old");
+                True(KaihenCardCheck.CheckCard(target).Complete, "card complete (old layout)");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        });
+
         Test("旧配布物（bootstrap.bin が zip ルートのみ）も kaihen/ へ寄せる", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
@@ -2545,7 +2580,7 @@ internal static class Program
             {
                 var empty = KaihenCardCheck.CheckCard(dir);
                 False(empty.Complete, "empty card incomplete");
-                Equal(KaihenPackage.RequiredFiles.Count, empty.MissingFiles.Count, "all missing");
+                Equal(KaihenPackage.RequiredFiles.Count + 1, empty.MissingFiles.Count, "all missing");
                 foreach (var relative in KaihenPackage.RequiredFiles)
                 {
                     var full = Path.Combine(dir, relative.Replace('/', Path.DirectorySeparatorChar));
@@ -2553,6 +2588,8 @@ internal static class Program
                     File.WriteAllText(full, "x");
                 }
 
+                File.WriteAllText(
+                    Path.Combine(dir, "kaihen", "bin", "bootstrap.bin"), "x");
                 True(KaihenCardCheck.CheckCard(dir).Complete, "all present complete");
                 File.WriteAllText(Path.Combine(dir, "hbmenu.nro"), string.Empty);
                 False(KaihenCardCheck.CheckCard(dir).Complete, "empty file incomplete");
@@ -3415,7 +3452,7 @@ internal static class Program
 
 
     /// <summary>テスト用 kaiHEN zip（合成データ。実物は使わない）。</summary>
-    private static void WriteKaihenZip(string zipPath, bool includeBootstrapInSdcard)
+    private static void WriteKaihenZip(string zipPath, bool includeBootstrapInSdcard, bool bootstrapInBin = false)
     {
         using var stream = File.Create(zipPath);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
@@ -3427,7 +3464,9 @@ internal static class Program
             "sdcard/kaihen/bin/game/main",
             "sdcard/kaihen/system.json",
         };
-        names.Add(includeBootstrapInSdcard ? "sdcard/kaihen/bootstrap.bin" : "bootstrap.bin");
+        names.Add(bootstrapInBin
+            ? "sdcard/kaihen/bin/bootstrap.bin"
+            : includeBootstrapInSdcard ? "sdcard/kaihen/bootstrap.bin" : "bootstrap.bin");
         foreach (var name in names)
         {
             var entry = archive.CreateEntry(name);

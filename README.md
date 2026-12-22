@@ -37,7 +37,7 @@ homebrew software (.nro), and optional exFAT activation.
   or data loss.
 - This tool **does not create its own exploit or payload**. It downloads the
   pinned official [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
-  ESP32 package (v1.6.1-beta), verifies it with a SHA-256 pin and the zip's
+  ESP32 package (v1.7.0-beta), verifies it with a SHA-256 pin and the zip's
   `SHA256SUMS`, and flashes it. The firmware is not bundled (its ESP32 LDN
   transport is GPL-3.0-only/AGPL-3.0; license texts are in
   `third_party/Civ-Autoloader/`). Manual package selection also works.
@@ -45,7 +45,7 @@ homebrew software (.nro), and optional exFAT activation.
   backup. Use a separate user with no progress. Deleting the save restores the
   console, and reinstalling works any number of times.
 - **kaiHEN is not bundled**, but the wizard downloads a pinned build
-  (SeanHeuc/kaihen fork 20261208.1, SHA-256 verified) and installs it to a
+  (SeanHeuc/kaihen fork 20261219.1, SHA-256 verified) and installs it to a
   removable SD card. An existing `kaihen/` folder is moved aside with a
   timestamp; system/network drives are blocked. FAT32 formatting is available
   in step 5 with explicit confirmation (it erases the whole card).

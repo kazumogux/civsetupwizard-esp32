@@ -6,7 +6,7 @@ namespace CivSetup.Core.Downloads;
 /// <summary>
 /// 自動ダウンロード対象の固定ピン（バージョン・URL・サイズ・SHA-256）。
 /// latest には追従しない: 上流が差し替わっても、検証済みの組み合わせ
-/// （Civ-Autoloader v1.6.1-beta × kaiHEN fork 20261208.1）だけを使う。
+/// （Civ-Autoloader v1.7.0-beta × kaiHEN fork 20261219.1）だけを使う。
 /// 更新するときは GitHub API の digest を確認してここを書き換える。
 /// </summary>
 public sealed record PinnedAsset(
@@ -22,35 +22,37 @@ public sealed record PinnedAsset(
 
 public static class PinnedAssets
 {
-    /// <summary>Civ-Autoloader ESP32 パッケージ（公式 v1.6.1-beta）。</summary>
+    /// <summary>Civ-Autoloader ESP32 パッケージ（公式 v1.7.0-beta、コンパクト配置）。</summary>
     public static readonly PinnedAsset Esp32Package = new(
         "esp32-package",
-        "Civ-Autoloader-esp32-1.6.1-beta.zip",
-        "1.6.1-beta",
-        "https://github.com/SeanHeuc/Civ-Autoloader/releases/download/v1.6.1-beta/Civ-Autoloader-esp32-1.6.1-beta.zip",
-        1_756_372,
-        "73a52c688be10c472d372c312f06ff3c22ce318547fa9cd15e4a4ef83cfb6d3b");
+        "Civ-Autoloader-esp32-1.7.0-beta.zip",
+        "1.7.0-beta",
+        "https://github.com/SeanHeuc/Civ-Autoloader/releases/download/v1.7.0-beta/Civ-Autoloader-esp32-1.7.0-beta.zip",
+        1_777_317,
+        "9abb6414eaadec281a3131b7b99a193823b563041a9b75d6a280e4e3d13e020b");
 
-    /// <summary>セーブ更新用 NRO（同じ v1.6.1-beta リリース）。</summary>
+    /// <summary>セーブ更新用 NRO（同じ v1.7.0-beta リリース）。</summary>
     public static readonly PinnedAsset AutoloaderS2 = new(
         "autoloader-s2",
         "Civ-Autoloader-S2.nro",
-        "1.6.1-beta",
-        "https://github.com/SeanHeuc/Civ-Autoloader/releases/download/v1.6.1-beta/Civ-Autoloader-S2.nro",
-        3_314_444,
-        "98ac941e538e35dc15f3adcd59d6ab746d0ce4b82201555019e0674ed5b38bf8");
+        "1.7.0-beta",
+        "https://github.com/SeanHeuc/Civ-Autoloader/releases/download/v1.7.0-beta/Civ-Autoloader-S2.nro",
+        3_355_404,
+        "2f747c9c4c4a2c2e915560ced47334390365dfba697d228930809a1128b489c5");
 
     /// <summary>
     /// kaiHEN（SeanHeuc fork、Civ-Autoloader 推奨）。sdcard/ の中に
-    /// kaihen/bootstrap.bin を含む配布物。20261127.1 以上を満たす。
+    /// kaihen/bin/bootstrap.bin を含む配布物（20261219.1 から新配置。
+    /// Civ-Autoloader は旧配置 kaihen/bootstrap.bin も読める）。
+    /// 20261127.1 以上を満たす。
     /// </summary>
     public static readonly PinnedAsset Kaihen = new(
         "kaihen",
-        "kaiHEN-20261208.1.zip",
-        "20261208.1",
-        "https://github.com/SeanHeuc/kaihen/releases/download/20261208.1/kaiHEN-20261208.1.zip",
-        20_998_351,
-        "7c06c290fd7afda07fcddee1cae7f8ee26493d44a4071608ef05308ddf128e6e");
+        "kaiHEN-20261219.1.zip",
+        "20261219.1",
+        "https://github.com/SeanHeuc/kaihen/releases/download/20261219.1/kaiHEN-20261219.1.zip",
+        21_005_617,
+        "8ca005f6e496b94eed6293eba591dc8fcd667289fcc6f699f90019db43a3cd68");
 
     public static readonly IReadOnlyList<PinnedAsset> All = [Esp32Package, AutoloaderS2, Kaihen];
 }

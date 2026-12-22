@@ -151,12 +151,18 @@ internal sealed class ExpressPage : WizardPage
     protected override void BuildUi(StackLayout stack)
     {
         stack.AddBody(L.T("express.body"), 10);
+        var pinLabel = Theme.Label(
+            L.F("sd.pin.line", PinnedAssets.Kaihen.Version, PinnedAssets.Esp32Package.Version),
+            9.2f, FontStyle.Bold, Theme.Accent);
+        stack.Add(pinLabel, Math.Max(22, StackLayout.Measure(pinLabel.Text, stack.Width, pinLabel.Font)), 10);
 
         if (!ExFatRecorded)
         {
             // セッション未記録でも UI は隠さない。有効化済みの明示確認で進める。
             stack.AddNotice(L.T("express.notRecorded"), 8);
-            var exFatBox = Theme.CheckBox(L.T("express.exfatCheck"));
+            // 必須の確認が埋もれて見逃されないよう、目立つボックスで出す。
+            stack.AddCheckNotice(
+                L.T("express.exfatCheck"), L.T("express.exfatNote"), out var exFatBox, 12);
             exFatBox.Checked = _exFatConfirmed;
             exFatBox.Enabled = !_busy;
             exFatBox.CheckedChanged += (_, _) =>
@@ -164,7 +170,6 @@ internal sealed class ExpressPage : WizardPage
                 _exFatConfirmed = exFatBox.Checked;
                 UpdateInstallButton();
             };
-            stack.Add(exFatBox, 26, 12);
         }
 
         stack.AddNotice(L.T("express.noFormat"), 12);

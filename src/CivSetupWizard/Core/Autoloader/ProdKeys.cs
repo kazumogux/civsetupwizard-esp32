@@ -10,7 +10,7 @@ namespace CivSetup.Core.Autoloader;
 ///
 /// 鍵の値は画面・ログ・例外・ファイルに出さない。画面に出してよいのは
 /// 鍵名と「有る / 無い / 長さが違う」だけ。blob は書き込み後にゼロ化すること。
-/// 形式は上流 flash_prebuilt.py（v1.6.1-beta）と同一:
+/// 形式は上流 flash_prebuilt.py（v1.7.0-beta）と同一:
 ///   struct "&lt;4sHH16s16s16s16s"（CIVK / version 1 / reserved 0 / 4 鍵）+ CRC32(zlib)
 /// </summary>
 public static class ProdKeys
@@ -18,7 +18,8 @@ public static class ProdKeys
     public const int KeyLength = 16;
     public const int BlobLength = 76;
     public const int KeysPartitionSize = 0x100;
-    public const long KeysOffset = 0x510000;
+    /// <summary>keys パーティションの書き込み先（v1.7.0-beta のコンパクト配置。旧 0x510000 から移動）。</summary>
+    public const long KeysOffset = 0x390000;
 
     /// <summary>LDN 参加に必要な 4 鍵（上流 flash_prebuilt.py の NEEDED と同じ順序）。</summary>
     public static readonly IReadOnlyList<string> RequiredKeyNames = new[]

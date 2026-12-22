@@ -39,7 +39,7 @@ los modelos exclusivos de Japón no importan), instalación de software casero
   pérdida de datos.
 - Esta herramienta **no crea su propio exploit ni payload**. Descarga el
   paquete oficial fijado de [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
-  para ESP32 (v1.6.1-beta), lo verifica con un SHA-256 fijado y el
+  para ESP32 (v1.7.0-beta), lo verifica con un SHA-256 fijado y el
   `SHA256SUMS` del zip, y lo graba. El firmware no viene incluido (su
   transporte LDN para ESP32 es GPL-3.0-only/AGPL-3.0; los textos de licencia
   están en `third_party/Civ-Autoloader/`). También puedes elegir el paquete
@@ -48,7 +48,7 @@ los modelos exclusivos de Japón no importan), instalación de software casero
   automática. Usa un usuario aparte sin progreso. Borrar la partida restaura
   la consola y se puede reinstalar cuantas veces quieras.
 - **kaiHEN no viene incluido**, pero el asistente descarga una versión fijada
-  (fork de SeanHeuc/kaihen 20261208.1, verificada con SHA-256) y la instala en
+  (fork de SeanHeuc/kaihen 20261219.1, verificada con SHA-256) y la instala en
   una tarjeta SD extraíble. Una carpeta `kaihen/` existente se aparta con
   marca de tiempo; las unidades de sistema/red están bloqueadas. El formateo
   FAT32 está en el paso 5 con confirmación explícita (borra toda la tarjeta).

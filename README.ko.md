@@ -37,7 +37,7 @@ COM으로 ESP32-S3 N16R8에 Civ-Autoloader 쓰기, 본체 설정, SD 카드 준�
   않습니다.
 - 이 도구는 **자체 익스플로잇이나 페이로드를 만들지 않습니다**. 고정된 공식
   [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
-  ESP32 패키지(v1.6.1-beta)를 내려받아 SHA-256 고정값과 zip의
+  ESP32 패키지(v1.7.0-beta)를 내려받아 SHA-256 고정값과 zip의
   `SHA256SUMS`로 검증한 뒤 씁니다. 펌웨어는 포함되어 있지 않습니다(그 ESP32
   LDN 전송은 GPL-3.0-only/AGPL-3.0이며, 라이선스 문서는
   `third_party/Civ-Autoloader/`에 있습니다). 패키지를 수동으로 선택할 수도
@@ -46,7 +46,7 @@ COM으로 ESP32-S3 N16R8에 Civ-Autoloader 쓰기, 본체 설정, SD 카드 준�
   진행 데이터가 없는 별도 사용자를 사용하세요. 세이브를 삭제하면 본체가
   복원되며, 다시 설치하는 것도 몇 번이든 가능합니다.
 - **kaiHEN은 포함되어 있지 않지만**, 마법사가 고정 빌드(SeanHeuc/kaihen
-  포크 20261208.1, SHA-256 검증)를 내려받아 이동식 SD 카드에 설치합니다.
+  포크 20261219.1, SHA-256 검증)를 내려받아 이동식 SD 카드에 설치합니다.
   기존 `kaihen/` 폴더는 타임스탬프를 붙여 옆으로 옮기며, 시스템/네트워크
   드라이브는 차단됩니다. 5단계에서 명시적 확인 후 FAT32 포맷을 사용할 수
   있습니다(카드 전체를 지웁니다).

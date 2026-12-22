@@ -27,14 +27,14 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 - 本体の改造やソフトの導入は、任天堂の利用規約に違反する可能性があります。**本体やアカウントが BAN（利用停止）されるリスク**があります。
 - 作業中も作業後も、**Switch をインターネットに接続しないでください**（eショップ、オンラインプレイ、本体更新を含む）。
 - **すべて自己責任**で行ってください。失敗による本体の故障やデータ消失について、本ツールは責任を負いません。
-- 本ツールは **exploit や payload を自作しません**。書き込むのは、公式リリースから固定バージョン（v1.6.1-beta）を自動ダウンロードし、SHA-256 ピンと zip 内 `SHA256SUMS` で検証した
+- 本ツールは **exploit や payload を自作しません**。書き込むのは、公式リリースから固定バージョン（v1.7.0-beta）を自動ダウンロードし、SHA-256 ピンと zip 内 `SHA256SUMS` で検証した
   `SeanHeuc/Civ-Autoloader` の ESP32 パッケージです（手動選択も可）。
   ファームウェアは本ツールに同梱しません（ESP32 LDN 転送部は GPL-3.0-only/AGPL-3.0 のため）。
   キーボード入力は無いので、JIS/US 配列や日本国内限定モデルかどうかは関係ありません。
 - 「7 導入」は **本体のセーブを上書きします**。自動バックアップはありません。進行データの無い別ユーザーでの導入を推奨します。
   セーブを削除すれば通常の状態に戻り、何度でも再導入できます。
 - **kaiHEN 本体は同梱しませんが、自動ダウンロードと SD 配置に対応します（1.8.0 で方針変更）。**
-  SeanHeuc/kaihen fork 20261208.1 に固定し（latest 追従はしません）、SHA-256 ピンで検証してから
+  SeanHeuc/kaihen fork 20261219.1 に固定し（latest 追従はしません）、SHA-256 ピンで検証してから
   リムーバブルドライブへ配置します。既存の `kaihen/` はタイムスタンプ付きで退避し、
   システム/ネットワークドライブには書きません（固定ドライブは明示表示時のみ配置可、フォーマットはリムーバブルのみ）。SD の FAT32 フォーマットは「5 SD準備」で明示確認付きで実行できます（下記警告）。
 - **prod.keys はユーザー自身のものを使います。** LDN 参加に必要な 4 鍵だけを読み、ESP32 の keys パーティションへ書きます。
@@ -181,7 +181,7 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。11 �
 
 ### 公式パッケージと鍵 blob（「3 書き込み」）について
 
-書き込むのは公式 `Civ-Autoloader-esp32-1.6.1-beta.zip` です。「3 書き込み」の自動ダウンロード
+書き込むのは公式 `Civ-Autoloader-esp32-1.7.0-beta.zip` です。「3 書き込み」の自動ダウンロード
 （固定 URL＋SHA-256 ピン `73a52c68…`、キャッシュは `%APPDATA%\CivSetupWizard\cache`）か、
 手動で用意した zip / 展開フォルダの選択が使えます。同梱はしません。
 
@@ -189,7 +189,7 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。11 �
   （`bootloader.bin` / `partition-table.bin` / `Civ-Autoloader-esp32.bin` /
   `blob_tpl.bin` / `blob_apply.bin`）の SHA-256 照合、サイズ上限、
   パストラバーサル・重複エントリの拒否。展開はメモリ上のみです。
-- 配置: `0x0` / `0x8000` / `0x10000` / `0x110000` / `0x290000`、鍵 blob は `0x510000`
+- 配置: `0x0` / `0x8000` / `0x10000` / `0x110000` / `0x290000`、鍵 blob は `0x390000`
   （上流 `flash_prebuilt.py` と同一）。
 - 消去: パーティション表の使用範囲内（イメージ間ギャップ含む）を全て消去・上書きしてから書きます。パーティション表より後ろの未使用末尾は参照されないため触りません（上流のフル消去との差異）。
 - 鍵 blob: 自分の prod.keys から `aes_kek_generation_source` /
@@ -197,16 +197,16 @@ zip を解凍し、`CivSetupWizard.exe` をダブルクリックします。11 �
   `CIVK` ヘッダー + CRC32 の 76 バイト blob をメモリ上で生成します。
   鍵の値は画面・ログ・ファイルに出さず、書き込み後にゼロ化します。
   ただし ESP32 の keys パーティション内には平文で保存されます。
-- 出典: `SeanHeuc/Civ-Autoloader` v1.6.1-beta で確認。
-  https://github.com/SeanHeuc/Civ-Autoloader/releases/tag/v1.6.1-beta
+- 出典: `SeanHeuc/Civ-Autoloader` v1.7.0-beta で確認。
+  https://github.com/SeanHeuc/Civ-Autoloader/releases/tag/v1.7.0-beta
 - ライセンス: 本体 MIT、ESP32 LDN 転送 GPL-3.0-only/AGPL-3.0、JS ペイロード MIT、
   ESP-IDF Apache-2.0。原文と第三者表記は `third_party/Civ-Autoloader/` に同梱しています。
   ファームウェアを同梱しないため、配布物に GPL/AGPL コードは含まれません。
 
 ### kaiHEN 本体について
 
-kaiHEN 本体は同梱しません。「5 SD準備」で SeanHeuc/kaihen fork **20261208.1**
-（Civ-Autoloader 推奨、`sdcard/kaihen/bootstrap.bin` 同梱、20261127.1 以上を満たす）を
+kaiHEN 本体は同梱しません。「5 SD準備」で SeanHeuc/kaihen fork **20261219.1**
+（Civ-Autoloader 推奨、`sdcard/kaihen/bin/bootstrap.bin` 同梱、20261127.1 以上を満たす）を
 自動ダウンロードし、SHA-256 ピン `7c06c290…` で検証してから SD へ配置します。
 latest には追従しません（検証済みの組み合わせを固定し、上流の差し替えで壊れないため）。
 ドライブ一覧は既定で SD カード候補（リムーバブル・メディアあり）のみを表示します。
@@ -214,7 +214,7 @@ SD リーダーが固定ドライブとして見える環境では「すべて�
 固定ドライブも選んで配置できますが、システム/ネットワーク/メディアなしのドライブは
 グレーアウト表示で選択できません。フォーマットは誤消去防止のためリムーバブルのみです。
 既存の `kaihen/` は `kaihen.bak-YYYYMMDD-HHmmss` へ退避し、無関係なファイルは触りません。
-配置後は `kaihen/bootstrap.bin`、`kaihen/bin/{hen,ro,game}/main`、`hbmenu.nro` の存在を検証します。
+配置後は `kaihen/bin/bootstrap.bin`（旧配置 `kaihen/bootstrap.bin` でも可）、`kaihen/bin/{hen,ro,game}/main`、`hbmenu.nro` の存在を検証します。
 ダウンロード済みデータは `%APPDATA%\CivSetupWizard\cache` に保存され、SHA-256 一致時は
 再ダウンロードせず再利用します（「3 書き込み」/「5 SD準備」にキャッシュ状態と保存先を表示、フォルダを開くリンク付き）。
 prod.keys は選択したパスだけを設定ファイルに記憶し、次回起動時に自動で読み込みます

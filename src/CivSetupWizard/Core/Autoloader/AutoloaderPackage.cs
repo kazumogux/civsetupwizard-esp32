@@ -287,7 +287,7 @@ public sealed record AutoloaderPackage(
         string.Equals(leaf, ChecksumsName, StringComparison.OrdinalIgnoreCase)
         || RequiredImages.Any(image => string.Equals(image.Name, leaf, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>ファイル名からバージョンを取り出す（例: Civ-Autoloader-esp32-1.6.1-beta.zip → 1.6.1-beta）。</summary>
+    /// <summary>ファイル名からバージョンを取り出す（例: Civ-Autoloader-esp32-1.7.0-beta.zip → 1.7.0-beta）。</summary>
     public static string? ExtractVersion(string name)
     {
         var stem = name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)

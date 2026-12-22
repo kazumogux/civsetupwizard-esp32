@@ -100,11 +100,26 @@ public static class KaihenPackage
     public static readonly IReadOnlyList<string> RequiredFiles =
     [
         "hbmenu.nro",
-        "kaihen/bootstrap.bin",
         "kaihen/bin/hen/main",
         "kaihen/bin/ro/main",
         "kaihen/bin/game/main",
     ];
+
+    /// <summary>
+    /// bootstrap.bin の配置先候補（新配置→旧配置の順）。
+    /// 20261219.1 からは kaihen/bin/bootstrap.bin、旧配布物は
+    /// kaihen/bootstrap.bin。Civ-Autoloader は両方読めるので、
+    /// どちらか一方にあればよい。
+    /// </summary>
+    public static readonly IReadOnlyList<string> BootstrapPaths =
+    [
+        "kaihen/bin/bootstrap.bin",
+        "kaihen/bootstrap.bin",
+    ];
+
+    /// <summary>相対パス集合に bootstrap.bin（どちらかの配置）が含まれるか。</summary>
+    public static bool HasBootstrap(IReadOnlyCollection<string> relativePaths) =>
+        BootstrapPaths.Any(p => relativePaths.Contains(p, StringComparer.OrdinalIgnoreCase));
 
     public const long MaxZipSize = 128L * 1024 * 1024;
     public const long MaxEntrySize = 64L * 1024 * 1024;
@@ -179,9 +194,10 @@ public static class KaihenPackage
                 }
                 else if (string.Equals(name, "bootstrap.bin", StringComparison.OrdinalIgnoreCase))
                 {
-                    // sdcard/kaihen/bootstrap.bin が無い旧配布物だけ寄せる。
-                    var inSdcard = entries.Any(e => string.Equals(
-                        e.Name, "sdcard/kaihen/bootstrap.bin", StringComparison.OrdinalIgnoreCase));
+                    // sdcard 側に bootstrap.bin（新旧どちらの配置も）が無い旧配布物だけ寄せる。
+                    var inSdcard = entries.Any(e =>
+                        string.Equals(e.Name, "sdcard/kaihen/bootstrap.bin", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(e.Name, "sdcard/kaihen/bin/bootstrap.bin", StringComparison.OrdinalIgnoreCase));
                     if (!inSdcard)
                     {
                         relative = "kaihen/bootstrap.bin";
@@ -228,8 +244,13 @@ public static class KaihenPackage
         }
 
         var present = new HashSet<string>(files.Select(f => f.RelativePath), StringComparer.OrdinalIgnoreCase);
-        var missing = RequiredFiles.Where(r => !present.Contains(r)).ToArray();
-        if (missing.Length > 0)
+        var missing = RequiredFiles.Where(r => !present.Contains(r)).ToList();
+        if (!HasBootstrap(present))
+        {
+            missing.Add(BootstrapPaths[0]);
+        }
+
+        if (missing.Count > 0)
         {
             error = Msg.Of("sd.pkg.missingRequired", string.Join(", ", missing));
             return null;
@@ -457,8 +478,14 @@ public static class SdCardInstaller
                     .Where(e => !File.Exists(Path.Combine(
                         targetRoot, e.RelativePath.Replace('/', Path.DirectorySeparatorChar))))
                     .Select(e => e.RelativePath))
-                .ToArray();
-            if (missing.Length > 0)
+                .ToList();
+            if (!KaihenPackage.BootstrapPaths.Any(p => File.Exists(Path.Combine(
+                    targetRoot, p.Replace('/', Path.DirectorySeparatorChar)))))
+            {
+                missing.Add(KaihenPackage.BootstrapPaths[0]);
+            }
+
+            if (missing.Count > 0)
             {
                 return new Result(
                     false,
@@ -538,6 +565,29 @@ public static class KaihenCardCheck
             }
 
             (ok ? present : missing).Add(relative);
+        }
+
+        // bootstrap.bin は新配置・旧配置のどちらかにあればよい。
+        var bootstrapFound = KaihenPackage.BootstrapPaths.FirstOrDefault(p =>
+        {
+            try
+            {
+                var info = new FileInfo(Path.Combine(
+                    targetRoot, p.Replace('/', Path.DirectorySeparatorChar)));
+                return info.Exists && info.Length > 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        });
+        if (bootstrapFound is not null)
+        {
+            present.Add(bootstrapFound);
+        }
+        else
+        {
+            missing.Add(KaihenPackage.BootstrapPaths[0]);
         }
 
         return new KaihenCardStatus(present, missing);

@@ -133,6 +133,41 @@ internal sealed class StackLayout
         return box;
     }
 
+    /// <summary>
+    /// 目立つ確認ボックス（アクセント色）: 太字チェックボックス＋補足文。
+    /// 進むために必須の確認が、通常のチェックボックス並びに埋もれて
+    /// 見逃されるのを防ぐ。返した CheckBox に呼び出し側で状態と
+    /// ハンドラを設定する。
+    /// </summary>
+    public Panel AddCheckNotice(string checkText, string noteText, out CheckBox checkBox, int gapAfter = 12)
+    {
+        var note = Theme.Label(noteText, 8.9f, FontStyle.Regular, Theme.Ink);
+        var noteHeight = Measure(noteText, _width - 32, note.Font) + 4;
+        var box = new Panel
+        {
+            Bounds = new Rectangle(_left, Y, _width, 12 + 26 + noteHeight + 10),
+            BackColor = Theme.AccentSoft,
+        };
+
+        var bar = new Panel
+        {
+            Bounds = new Rectangle(0, 0, 3, box.Height),
+            BackColor = Theme.Accent,
+        };
+
+        checkBox = Theme.CheckBox(checkText);
+        checkBox.Font = Theme.Bold(10.2f);
+        checkBox.Location = new Point(16, 10);
+        note.Bounds = new Rectangle(16, 40, _width - 32, noteHeight);
+
+        box.Controls.Add(bar);
+        box.Controls.Add(checkBox);
+        box.Controls.Add(note);
+        _host.Controls.Add(box);
+        Y = box.Bottom + gapAfter;
+        return box;
+    }
+
     public T Add<T>(T control, int height, int gapAfter = 8) where T : Control
     {
         control.Bounds = new Rectangle(_left, Y, _width, height);

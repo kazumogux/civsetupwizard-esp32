@@ -41,7 +41,7 @@ instalação de homebrew (.nro) e ativação opcional do exFAT.
   ou perda de dados.
 - Esta ferramenta **não cria seu próprio exploit ou payload**. Ela baixa o
   pacote oficial fixado do [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
-  para ESP32 (v1.6.1-beta), verifica com um pin SHA-256 e o `SHA256SUMS` do
+  para ESP32 (v1.7.0-beta), verifica com um pin SHA-256 e o `SHA256SUMS` do
   zip, e grava. O firmware não vem incluído (o transporte LDN do ESP32 é
   GPL-3.0-only/AGPL-3.0; os textos de licença estão em
   `third_party/Civ-Autoloader/`). Também funciona selecionar o pacote
@@ -50,7 +50,7 @@ instalação de homebrew (.nro) e ativação opcional do exFAT.
   automático. Use um usuário separado, sem progresso. Apagar o save restaura
   o console, e reinstalar funciona quantas vezes quiser.
 - **O kaiHEN não vem incluído**, mas o assistente baixa uma build fixada
-  (fork SeanHeuc/kaihen 20261208.1, verificada por SHA-256) e instala em um
+  (fork SeanHeuc/kaihen 20261219.1, verificada por SHA-256) e instala em um
   cartão SD removível. Uma pasta `kaihen/` existente é movida com data/hora;
   unidades de sistema/rede são bloqueadas. A formatação FAT32 está
   disponível no passo 5 com confirmação explícita (apaga o cartão inteiro).
