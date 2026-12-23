@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | Español | [中文](README.zh.md) | [Português](README.pt.md) | [한국어](README.ko.md)
 
-**Versión v0.2.1**
+**Versión v1.0.0**
 
 CivSetupWizard - ESP32 es un asistente de configuración para Windows para
 instalar kaiHEN en una Switch 2 (FW 23.0.1) usando Civ VII. Se necesitan una
@@ -44,14 +44,14 @@ los modelos exclusivos de Japón no importan), instalación de software casero
   transporte LDN para ESP32 es GPL-3.0-only/AGPL-3.0; los textos de licencia
   están en `third_party/Civ-Autoloader/`). También puedes elegir el paquete
   manualmente.
-- El paso 7 **sobrescribe la partida de Civ VII del usuario actual** sin copia
+- La página de instalación **sobrescribe la partida de Civ VII del usuario actual** sin copia
   automática. Usa un usuario aparte sin progreso. Borrar la partida restaura
   la consola y se puede reinstalar cuantas veces quieras.
 - **kaiHEN no viene incluido**, pero el asistente descarga una versión fijada
   (fork de SeanHeuc/kaihen 20261219.1, verificada con SHA-256) y la instala en
   una tarjeta SD extraíble. Una carpeta `kaihen/` existente se aparta con
   marca de tiempo; las unidades de sistema/red están bloqueadas. El formateo
-  FAT32 está en el paso 5 con confirmación explícita (borra toda la tarjeta).
+  FAT32 está en la página de preparación de la SD, con confirmación explícita (borra toda la tarjeta).
 - **prod.keys debe ser tuyo** (extraído de tu Switch 1). Solo se leen las
   cuatro claves LDN y se escriben en la partición de claves del ESP32; los
   valores nunca aparecen en pantalla, registros ni archivos, pero quedan
@@ -77,21 +77,21 @@ los modelos exclusivos de Japón no importan), instalación de software casero
 Lo que no diga «descarga automática» debes prepararlo tú. prod.keys y el
 firmware de Switch 1/2 nunca se incluyen ni se descargan automáticamente.
 
-**1. Grabación del ESP32 (paso 3)**
+**1. Grabación del ESP32 (página de grabación)**
 
 - PC con Windows (tuyo)
 - Placa ESP32-S3 **N16R8** (16MB de flash / 8MB de PSRAM OPI) y cable USB de datos (tuyos)
 - prod.keys (tuyo, extraído de tu Switch 1; también se usa para exFAT)
 - Zip oficial del paquete Civ-Autoloader para ESP32 (descarga automática o selección manual)
 
-**2. Instalación SD / kaiHEN (pasos 5 y 7)**
+**2. Instalación SD / kaiHEN (páginas de preparación de la SD y de instalación)**
 
 - Switch 2 con la versión del sistema 23.0.1 (tuya)
 - Cartucho de Civ VII (versión de Switch 1, físico 1.0.0) (tuyo)
 - Tarjeta microSD (tuya; una microSD FAT32 normal si exFAT aún no está activado)
-- kaiHEN (descarga automática; se instala en la SD en el paso 5)
+- kaiHEN (descarga automática; se instala en la SD en la página de preparación de la SD)
 
-**3. Activación de exFAT (opcional; se coloca en el paso 6 y se ejecuta en el 9)**
+**3. Activación de exFAT (opcional; se coloca en la página de archivos exFAT y se ejecuta en la página exFAT)**
 
 - `nx2-exfat-installer.nro` de AIO NX2 Local Updater v1.0.1
   (lo aportas tú desde tu carpeta AIO descargada; nunca incluido/redistribuido/descargado automáticamente)
@@ -103,20 +103,31 @@ firmware de Switch 1/2 nunca se incluyen ni se descargan automáticamente.
 
 | Descarga | Archivo | Necesita |
 | --- | --- | --- |
-| Ligera | `CivSetupWizard-ESP32-win-x64.zip` (~0,3 MB) | .NET 8 Desktop Runtime |
-| Autónoma | `CivSetupWizard-ESP32-win-x64-selfcontained.zip` (~59 MB) | nada |
+| Ligera | `CivSetupWizard-ESP32-v1.0.0-win-x64.zip` (~0,6 MB) | .NET 8 Desktop Runtime |
+| Autónoma | `CivSetupWizard-ESP32-v1.0.0-win-x64-self-contained.zip` (~63 MB) | nada |
 
 Ambos zip incluyen `third_party/Civ-Autoloader/` (licencias y avisos de
 terceros). Ninguno contiene firmware ni kaiHEN.
 
 ## Uso
 
-Descomprime y ejecuta `CivSetupWizard.exe`. El asistente tiene 11 pasos:
+Descomprime y ejecuta `CivSetupWizard.exe`. En la página 1 eliges un
+curso — instalación completa, o solo recolocación Express — junto con
+las opciones que apliquen (ESP32 ya grabado, activación de exFAT sí/no,
+ruta SD o FTP). El asistente muestra solo las páginas que tu curso
+necesita: de 3 a 10 pasos, numerados en pantalla según tu curso, sin
+páginas vacías de paso. Las páginas con requisitos muestran arriba una
+barra con lo que aún falta. Las páginas, en el orden en que pueden
+aparecer:
 
-1. **Aviso** — qué hace la herramienta y las advertencias; marca el consentimiento.
-   Si kaiHEN ya está instalado y solo quieres recolocarlo en una tarjeta
-   Express, marca «Ya instalado: solo recolocar kaiHEN en la tarjeta
-   Express» (se activa tras el consentimiento) y Siguiente salta al paso 10.
+1. **Aviso / curso** — qué hace la herramienta y las advertencias; marca el
+   consentimiento. En una instalación completa, esta página también
+   recoge las opciones del curso: ESP32 ya grabado (salta la página de
+   grabación), activación de exFAT sí/no y la ruta de colocación — SD o
+   FTP (en la sección de detalle plegada). Si kaiHEN ya está instalado y
+   solo quieres recolocarlo en una tarjeta Express, marca «Ya instalado:
+   solo recolocar kaiHEN en la tarjeta Express» (se activa tras el
+   consentimiento) y Siguiente salta a la página Express.
 2. **Preparación** — lo que necesitas, agrupado por finalidad (arriba).
 3. **Grabación** — elige el puerto COM (detección automática), el paquete
    oficial (descarga automática o manual) y prod.keys. Una lista muestra lo
@@ -128,12 +139,14 @@ Descomprime y ejecuta `CivSetupWizard.exe`. El asistente tiene 11 pasos:
    tiene ninguno, no hace falta DNS). Incluye la explicación del punto de
    acceso sin conexión N-Hole del ESP32.
 5. **Preparación de la SD** — descarga kaiHEN y lo instala en la SD (formateo
-   FAT32 con confirmación explícita). Aquí eliges también cómo se colocan el
-   software casero y los archivos de exFAT (se guarda en los ajustes):
-   **ruta SD** (predeterminada, recomendada: el software elegido se coloca
-   junto con kaiHEN aquí, y los archivos de exFAT se colocan después en el
-   paso 6) o **ruta FTP** (se envían en los pasos 8–9; requiere consola y PC
-   en el AP N-Hole, o LAN doméstica con 90DNS).
+   FAT32 con confirmación explícita). La colocación del software casero y
+   los archivos de exFAT sigue la ruta elegida en la página 1: **ruta SD**
+   (predeterminada, recomendada: las apps que elijas en el diálogo de
+   selección (búsqueda / filtro por categoría / seleccionar todo) se
+   colocan junto con kaiHEN aquí, y los archivos de exFAT se colocan
+   después en la página de archivos exFAT) o **ruta FTP** (las apps y los
+   archivos de exFAT se envían después, en las páginas de aplicaciones y
+   exFAT; requiere consola y PC en el AP N-Hole, o LAN doméstica con 90DNS).
 6. **Archivos exFAT (opcional)** — ruta SD: elige **«Activar exFAT»** arriba
    para colocar el instalador de exFAT y sus archivos/carpetas (`prod.keys` /
    `nx1_fw/` / `firmwares/NX2_23_0_1/`) en la SD. Cada elemento es una fila
@@ -143,8 +156,9 @@ Descomprime y ejecuta `CivSetupWizard.exe`. El asistente tiene 11 pasos:
    por elemento, antes y después de colocar; elegir un archivo no lo coloca:
    pulsa el botón de colocar. Elige «No activar / la consola ya tiene exFAT activado» para atenuar la
    página y continuar sin colocar (en una consola ya activada, recoloca en
-   el paso 10 Express). Ruta FTP: las mismas dos opciones arriba; aquí solo
-   guía, la selección y el envío van en el paso 9.
+   la página Express). La unidad elegida en la página de preparación de
+   la SD se mantiene aquí. Ruta FTP: las mismas dos opciones arriba; aquí
+   solo guía, la selección y el envío van en la página exFAT.
 7. **Instalación** — inserta la SD preparada (una microSD normal muestra el
    aviso «solo microSD Express»; no es un fallo: pulsa HOME para cerrarlo y no
    formatees la tarjeta en la consola). Mantén la consola sin conexión (radio
@@ -160,11 +174,12 @@ Descomprime y ejecuta `CivSetupWizard.exe`. El asistente tiene 11 pasos:
    reiniciar la consola ayuda). En la ruta SD puedes desenchufar el ESP32 tras
    `Install finished`; en la ruta FTP/N-Hole déjalo encendido hasta terminar
    el envío.
-8. **Aplicaciones** — ruta SD: solo guía (ejecuta desde hbmenu). Ruta FTP:
-   elige software de la lista (se actualiza sola al abrir «5 SD» o
-   «10 Express»; aquí solo actualización manual; la lista solo usa internet
-   del PC, no hace falta la IP de la Switch) y
-   envíalo a `sdcard/switch` por el FTP de ounceshell (IP manual).
+8. **Aplicaciones** (solo ruta FTP) — elige software de la lista (se
+   actualiza sola al abrir la página de preparación de la SD o la de
+   Express; aquí solo actualización manual; la lista solo usa internet
+   del PC, no hace falta la IP de la Switch) y envíalo a `sdcard/switch`
+   por el FTP de ounceshell (IP manual). En la ruta SD esta página no
+   aparece; las apps se colocan en la página de preparación de la SD.
 9. **exFAT (opcional)** — ruta SD: muestra lo colocado y los pasos en la
    consola. Ruta FTP: envía el instalador y los archivos acompañantes juntos.
    En la consola: activa el modo avión, abre nx2-exfat-installer desde hbmenu
@@ -183,7 +198,7 @@ Descomprime y ejecuta `CivSetupWizard.exe`. El asistente tiene 11 pasos:
    `switch/`, `hbmenu.nro`, todo) a la tarjeta Express; si está vacía,
    kaiHEN no arrancará. Civ VII también puede tardar desde que arranca hasta
    que el menú responde; es normal, y el modo avión puede hacerlo un poco más rápido.
-10. **Express (opcional)** — tras activar exFAT, vuelve a colocar solo el conjunto kaiHEN y las apps elegidas en la tarjeta microSD Express (exFAT, sin formatear) y verifica el contenido (○/×). Esta pantalla también tiene la lista de apps (la misma lista y selección que «5 SD», actualizada automáticamente al abrirla); las apps marcadas se colocan en la misma acción. Una tarjeta Express vacía no puede arrancar kaiHEN; copiar a mano toda la microSD de instalación también funciona.
+10. **Express (opcional)** — tras activar exFAT, vuelve a colocar solo el conjunto kaiHEN y las apps elegidas en la tarjeta microSD Express (exFAT, sin formatear) y verifica el contenido (○/×). Las apps se eligen con el mismo diálogo de selección que en la página de preparación de la SD (la misma lista y selecciones, actualizada automáticamente al abrirla); las apps elegidas se colocan en la misma acción. Una tarjeta Express vacía no puede arrancar kaiHEN; copiar a mano toda la microSD de instalación también funciona.
 11. **Fin** — cómo arrancar a partir de ahora (Civ VII → Cargar partida →
    kaiHEN → mantén R en un juego para hbmenu; borra la partida para deshacer).
 
@@ -191,8 +206,8 @@ Descomprime y ejecuta `CivSetupWizard.exe`. El asistente tiene 11 pasos:
 
 - El idioma se detecta de Windows (japonés / español / chino / portugués /
   coreano; si
-  no, inglés) y se puede cambiar arriba a la derecha
-  (日本語 / English / Español / 中文 / Português / 한국어).
+  no, inglés) y se puede cambiar con el menú desplegable de idioma del
+  encabezado.
 - Los ajustes y la caché están en `%APPDATA%\CivSetupWizard\`
   (`settings.json` — idioma, solo la ruta de prod.keys, ruta de colocación;
   `cache\` — paquetes descargados). Borrarlos no afecta a la consola ni a una
