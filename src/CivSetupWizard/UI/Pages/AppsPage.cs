@@ -73,6 +73,8 @@ internal sealed class AppsPage : WizardPage
 
     public override string ChipKey => "chip.apps";
 
+    public override WizardStepId StepId => WizardStepId.Apps;
+
     public override string TitleKey => "apps.title";
 
     public override string DescriptionKey => "apps.desc";

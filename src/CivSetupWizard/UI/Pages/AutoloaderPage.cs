@@ -6,18 +6,22 @@ using CivSetup.Core.Placement;
 namespace CivSetupWizard.UI.Pages;
 
 /// <summary>
-/// 「7 導入」: オートローダー導入のガイド。
+/// 「導入」: オートローダー導入のガイド。
 /// ESP32 がワイヤレスロビーに参加してセーブを入れるため、PC 側の送信処理は無い。
-/// 進捗は本体画面でしか分からないので、各ステップ直下の確認チェックは自己申告。
-/// チェック状態はページインスタンスに保持され、画面を離れて戻っても残る。
+/// 各ステップ直下の確認チェックは必須強調枠（AddRequiredCheck）で表示し、
+/// 上部の固定進行条件バーから最初の未完了ステップへ一発で移動できる。
 /// </summary>
 internal sealed class AutoloaderPage : WizardPage
 {
     private readonly bool[] _checks = new bool[AutoloaderStepChecks.StepCount];
+    private readonly int[] _stepYs = new int[AutoloaderStepChecks.StepCount];
     private bool _skipped;
+    private bool _showHelp;
     private PlacementRoute _builtRoute = PlacementSession.Route;
 
     public override string ChipKey => "chip.kaihen";
+
+    public override WizardStepId StepId => WizardStepId.Autoloader;
 
     public override string TitleKey => "s6.title";
 
@@ -25,12 +29,48 @@ internal sealed class AutoloaderPage : WizardPage
 
     public override bool CanAdvance => AutoloaderStepChecks.CanAdvance(_checks, _skipped);
 
+    protected override bool HasAdvanceRequirement => true;
+
+    protected override string? GetAdvanceRequirementText()
+    {
+        if (CanAdvance)
+        {
+            return null;
+        }
+
+        var uncheckedSteps = Enumerable.Range(0, _checks.Length)
+            .Where(i => !_checks[i])
+            .Select(i => (i + 1).ToString())
+            .ToArray();
+        return L.F(
+            "req.s6.remaining",
+            string.Join(", ", uncheckedSteps),
+            uncheckedSteps.Length,
+            _checks.Length);
+    }
+
+    protected override int? GetAdvanceTargetY()
+    {
+        for (var i = 0; i < _checks.Length; i++)
+        {
+            if (!_checks[i])
+            {
+                return _stepYs[i];
+            }
+        }
+
+        return null;
+    }
+
     public override void OnEnter()
     {
-        // 配置経路が変わっていたら ESP32 案内を出し分けるため組み直す。
         if (_builtRoute != PlacementSession.Route)
         {
             ApplyLanguage();
+        }
+        else
+        {
+            RefreshRequirementBanner();
         }
     }
 
@@ -41,10 +81,11 @@ internal sealed class AutoloaderPage : WizardPage
 
         for (var step = 1; step <= AutoloaderStepChecks.StepCount; step++)
         {
+            _stepYs[step - 1] = stack.Y;
+
             var body = L.T($"s6.step{step}.body");
             if (step == 5)
             {
-                // Install finished 後の ESP32 の扱いは配置経路で変わる。
                 body += "\r\n" + L.T(PlacementSession.IsSdRoute ? "s6.esp.sd" : "s6.esp.ftp");
             }
 
@@ -55,28 +96,43 @@ internal sealed class AutoloaderPage : WizardPage
                 6);
             if (step == 6)
             {
-                // Failed 画面の再試行説明はステップ6直下に置く。
                 stack.AddSection(L.T("s6.race.title"), 4, indent: 36);
-                stack.AddSmall(L.T("s6.race.body"), 12, indent: 36);
+                stack.AddSmall(L.T("s6.race.body"), 10, indent: 36);
             }
 
             if (step == 3)
             {
-                // ゲーム起動時点で読めるよう、遅さの説明はステップ3直下に置く。
                 stack.AddSection(L.T("s6.slow.title"), 4, indent: 36);
-                stack.AddSmall(L.T("s6.slow.body"), 12, indent: 36);
+                stack.AddSmall(L.T("s6.slow.body"), 10, indent: 36);
             }
 
             AddCheck(stack, step - 1, $"s6.step{step}.check");
         }
 
-        stack.AddSeparator(14);
-        stack.AddSection(L.T("s6.net.title"), 4);
-        stack.AddSmall(L.T("s6.net.body"), 12);
-        stack.AddSection(L.T("s6.fail.title"), 4);
-        stack.AddSmall(L.T("s6.fail.body"), 12);
+        stack.AddSeparator(12);
+        stack.AddToggleLink(
+            L.T(_showHelp ? "s6.help.hide" : "s6.help.show"),
+            () =>
+            {
+                _showHelp = !_showHelp;
+                if (_showHelp)
+                {
+                    RequestScrollToBottom();
+                }
 
-        stack.AddSeparator(14);
+                BeginInvoke(new Action(ApplyLanguage));
+            },
+            gapAfter: _showHelp ? 6 : 10);
+
+        if (_showHelp)
+        {
+            stack.AddSection(L.T("s6.net.title"), 4, indent: 12);
+            stack.AddSmall(L.T("s6.net.body"), 10, indent: 12);
+            stack.AddSection(L.T("s6.fail.title"), 4, indent: 12);
+            stack.AddSmall(L.T("s6.fail.body"), 10, indent: 12);
+        }
+
+        stack.AddSeparator(10);
         var skip = Theme.CheckBox(L.T("s6.skip"));
         skip.Checked = _skipped;
         skip.CheckedChanged += (_, _) =>
@@ -89,16 +145,17 @@ internal sealed class AutoloaderPage : WizardPage
 
     private void AddCheck(StackLayout stack, int index, string key)
     {
-        var box = Theme.CheckBox(L.T(key));
-        box.Checked = _checks[index];
-        box.CheckedChanged += (_, _) =>
-        {
-            _checks[index] = box.Checked;
-            RaiseStateChanged();
-        };
-        stack.Add(box, 26, 14);
-        // 番号バッジ分だけ字下げして、ステップ本文と左端を揃える。
-        box.Left += 36;
-        box.Width -= 36;
+        stack.AddRequiredCheck(
+            L.T(key),
+            isChecked: _checks[index],
+            enabled: true,
+            onChanged: isChecked =>
+            {
+                _checks[index] = isChecked;
+                RaiseStateChanged();
+            },
+            out _,
+            gapAfter: 12,
+            indent: 36);
     }
 }

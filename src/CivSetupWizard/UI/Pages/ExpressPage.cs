@@ -11,43 +11,32 @@ using CivSetupWizard.Services;
 namespace CivSetupWizard.UI.Pages;
 
 /// <summary>
-/// 「10 Express」: exFAT 有効化後に microSD Express（exFAT）へ切り替えるための
-/// 任意の再配置ステップ。kaiHEN 一式＋選んだソフトだけを
-/// Express カードへまとめて配置し、カードを読み直して ○/× で確認する。
-/// exFAT ファイルは有効化済みなら不要なのでここでは扱わない。
-/// Express カードが空のままだと kaiHEN が起動しない事故を防ぐための画面。
-/// フォーマットはしない（Express は exFAT のまま使う）。
-/// セッションに exFAT 有効化の記録が無くても配置 UI は隠さない
-/// （途中から開いた場合でも、有効化済み確認チェックで再配置できる）。
+/// 「Express」: exFAT 有効化後に microSD Express（exFAT）へ切り替えるための
+/// 任意の再配置ステップ。kaiHEN 一式＋選んだソフトだけを Express カードへ配置する。
+/// ドライブ選択は共通 DrivePickerSection、ソフト選択は HomebrewPickerDialog を利用。
 /// </summary>
 internal sealed class ExpressPage : WizardPage
 {
     private readonly HttpDownloader _downloader;
-    // 共有カタログから選んだソフトを引く（この画面を開くたびに自動更新する）。
+    private readonly DrivePickerSection _drivePicker = new();
+
     private IReadOnlyList<HomebrewApp> Catalog => HomebrewResources.Catalog
         .Where(app => HomebrewStateResolver.AvailabilityOf(app) ==
                       HomebrewAvailability.Installable)
         .ToList();
+
     private bool _busy;
     private bool _fat32Confirmed;
     private bool _exFatConfirmed;
-    private bool _showAllDrives;
     private int _progressValue;
     private Msg? _statusMessage;
     private Color _statusColor = Theme.Muted;
     private Msg? _catalogStatusMessage;
     private Color _catalogStatusColor = Theme.Muted;
-    private Msg? _driveNotice;
     private KaihenCardStatus? _kaihenStatus;
     private List<string> _placedAppFiles = new();
     private CancellationTokenSource? _cts;
 
-    private readonly List<DriveCandidate> _allDrives = new();
-    private List<DriveCandidate> _drives = new();
-    private int _selectedDrive = -1;
-    private bool _syncingCombo;
-
-    private ComboBox? _driveCombo;
     private Button? _installButton;
     private ProgressBar? _progressBar;
     private Label? _statusLabel;
@@ -59,19 +48,35 @@ internal sealed class ExpressPage : WizardPage
 
     public override string ChipKey => "chip.express";
 
+    public override WizardStepId StepId => WizardStepId.Express;
+
     public override string TitleKey => "express.title";
 
     public override string DescriptionKey => "express.desc";
 
-    // 任意ステップ: 配置しなくても進める（配置中だけ止める）。
     public override bool CanAdvance => ExpressPlacement.CanAdvance(_busy);
 
     public override bool IsBusy => _busy;
 
-    // 「6 exFATファイル」でどちらか選んでいれば確認不要
-    // （「有効化しない／有効化済み」は有効化済みとして記録済み）。
     private bool ExFatRecorded =>
         !ExpressPlacement.NeedsExFatConfirmation(PlacementSession.ExFatChoice);
+
+    private static string? SystemRoot => DrivePickerSection.SystemRoot;
+
+    private DriveCandidate? SelectedDrive => _drivePicker.SelectedDrive;
+
+    private ExpressDriveVerdict SelectedVerdict => SelectedDrive is { } drive
+        ? ExpressPlacement.Evaluate(drive, SystemRoot, allowFixedDrive: _drivePicker.ShowAllDrives)
+        : ExpressDriveVerdict.NotReady;
+
+    private bool CanInstall => ExpressPlacement.CanPlace(
+        ExFatRecorded || _exFatConfirmed, _busy, SelectedDrive is not null,
+        SelectedVerdict, _fat32Confirmed);
+
+    private IReadOnlyList<HomebrewApp> SelectedApps => Catalog
+        .Where(app => PlacementSession.SelectedAppIds.Contains(
+            app.Id, StringComparer.OrdinalIgnoreCase))
+        .ToList();
 
     public override void OnEnter()
     {
@@ -84,17 +89,12 @@ internal sealed class ExpressPage : WizardPage
             ApplyLanguage();
         }
 
-        // ソフトリストはこの画面を開くたびに自動更新する（非ブロッキング。
-        // 1 ページ目のショートカットで「5 SD準備」を飛ばしても最新になる。
-        // 配置中・更新中は始めない。失敗したら今の一覧のまま）。
         if (!_busy && HomebrewCatalogSession.TryBeginRefresh())
         {
             _ = RefreshCatalogAsync();
         }
     }
 
-    /// <summary>hblist からソフトリストを自動更新する。選択中のチェックは保持する
-    /// （選択は PlacementSession に ID で持つので組み直しても残る）。</summary>
     private async Task RefreshCatalogAsync()
     {
         _catalogStatusMessage = Msg.Of("apps.list.refreshing");
@@ -115,7 +115,6 @@ internal sealed class ExpressPage : WizardPage
             ? Msg.Of("apps.list.updated", result.Count, result.Added)
             : Msg.Of("apps.list.failed", result.Error ?? "HTTP");
         _catalogStatusColor = result.Ok ? Theme.Accent : Theme.Danger;
-        // 配置中は組み直さない（状況表示は次の組み直しで出る）。
         if (!_busy)
         {
             Post(ApplyLanguage);
@@ -130,39 +129,19 @@ internal sealed class ExpressPage : WizardPage
         }
     }
 
-    private static string? SystemRoot => Path.GetPathRoot(Environment.SystemDirectory);
-
-    private DriveCandidate? SelectedDrive =>
-        _selectedDrive >= 0 && _selectedDrive < _drives.Count ? _drives[_selectedDrive] : null;
-
-    private ExpressDriveVerdict SelectedVerdict => SelectedDrive is { } drive
-        ? ExpressPlacement.Evaluate(drive, SystemRoot, allowFixedDrive: _showAllDrives)
-        : ExpressDriveVerdict.NotReady;
-
-    private bool CanInstall => ExpressPlacement.CanPlace(
-        ExFatRecorded || _exFatConfirmed, _busy, SelectedDrive is not null,
-        SelectedVerdict, _fat32Confirmed);
-
-    private IReadOnlyList<HomebrewApp> SelectedApps => Catalog
-        .Where(app => PlacementSession.SelectedAppIds.Contains(
-            app.Id, StringComparer.OrdinalIgnoreCase))
-        .ToList();
-
     protected override void BuildUi(StackLayout stack)
     {
-        stack.AddBody(L.T("express.body"), 10);
+        stack.AddBody(L.T("express.body"), 8);
         var pinLabel = Theme.Label(
             L.F("sd.pin.line", PinnedAssets.Kaihen.Version, PinnedAssets.Esp32Package.Version),
-            9.2f, FontStyle.Bold, Theme.Accent);
-        stack.Add(pinLabel, Math.Max(22, StackLayout.Measure(pinLabel.Text, stack.Width, pinLabel.Font)), 10);
+            9f, FontStyle.Bold, Theme.Accent);
+        stack.Add(pinLabel, Math.Max(20, StackLayout.Measure(pinLabel.Text, stack.Width, pinLabel.Font)), 8);
 
         if (!ExFatRecorded)
         {
-            // セッション未記録でも UI は隠さない。有効化済みの明示確認で進める。
             stack.AddNotice(L.T("express.notRecorded"), 8);
-            // 必須の確認が埋もれて見逃されないよう、目立つボックスで出す。
             stack.AddCheckNotice(
-                L.T("express.exfatCheck"), L.T("express.exfatNote"), out var exFatBox, 12);
+                L.T("express.exfatCheck"), L.T("express.exfatNote"), out var exFatBox, 10);
             exFatBox.Checked = _exFatConfirmed;
             exFatBox.Enabled = !_busy;
             exFatBox.CheckedChanged += (_, _) =>
@@ -172,54 +151,24 @@ internal sealed class ExpressPage : WizardPage
             };
         }
 
-        stack.AddNotice(L.T("express.noFormat"), 12);
+        stack.AddNotice(L.T("express.noFormat"), 10);
 
-        // --- ドライブ選択（リムーバブルのみ既定。固定は明示表示時のみ） ---
-        var rowY = stack.Y;
-        var caption = Theme.Label(L.T("sd.drive.label"), 9.2f);
-        caption.Bounds = new Rectangle(0, rowY + 7, 90, 22);
-        stack.AddAt(caption, caption.Bounds, 0);
-
-        _driveCombo = Theme.Combo();
-        _driveCombo.DrawMode = DrawMode.OwnerDrawFixed;
-        _driveCombo.ItemHeight = 24;
-        foreach (var drive in _drives)
-        {
-            _driveCombo.Items.Add(DriveItemText(drive));
-        }
-
-        _syncingCombo = true;
-        _driveCombo.SelectedIndex = SelectedDrive is null ? -1 : _selectedDrive;
-        _syncingCombo = false;
-        _driveCombo.Bounds = new Rectangle(94, rowY, 360, 28);
-        _driveCombo.DrawItem += OnDriveDrawItem;
-        _driveCombo.SelectedIndexChanged += OnDriveSelectionChanged;
-        _driveCombo.Enabled = !_busy;
-        stack.AddAt(_driveCombo, _driveCombo.Bounds, 0);
-
-        var rescan = Theme.SecondaryButton(L.T("sd.drive.rescan"));
-        rescan.Bounds = new Rectangle(462, rowY, 194, 32);
-        rescan.Enabled = !_busy;
-        rescan.Click += (_, _) => RescanDrives();
-        stack.AddAt(rescan, rescan.Bounds, 0);
-        stack.Space(rowY + 38 - stack.Y);
-
-        var showAllBox = Theme.CheckBox(L.T("sd.drive.showAll"));
-        showAllBox.Checked = _showAllDrives;
-        showAllBox.Enabled = !_busy;
-        showAllBox.CheckedChanged += (_, _) =>
-        {
-            _showAllDrives = showAllBox.Checked;
-            _driveNotice = null;
-            ApplyDriveFilter(SelectedDrive?.RootPath);
-            RefreshCardStatus();
-            ApplyLanguage();
-            RaiseStateChanged();
-        };
-        stack.Add(showAllBox, 26, 6);
-
-        var driveInfo = Theme.Label(DriveInfoText(), 8.9f, FontStyle.Regular, DriveInfoColor());
-        stack.Add(driveInfo, Math.Max(20, StackLayout.Measure(driveInfo.Text, stack.Width, driveInfo.Font)), 8);
+        // --- ドライブ選択（共通コンポーネント） ---
+        _drivePicker.Build(
+            stack,
+            disabled: _busy,
+            compactWhenSelected: false,
+            infoText: DriveInfoText(),
+            infoColor: DriveInfoColor(),
+            onDriveChanged: () =>
+            {
+                _fat32Confirmed = false;
+                RefreshCardStatus();
+                ApplyLanguage();
+                RaiseStateChanged();
+            },
+            onRescanRequested: () => RescanDrives(),
+            onRebuildRequested: ApplyLanguage);
 
         if (SelectedVerdict == ExpressDriveVerdict.WarnFat32)
         {
@@ -234,60 +183,43 @@ internal sealed class ExpressPage : WizardPage
             stack.Add(fat32Box, 26, 8);
         }
 
-        // --- 配置する内容 ---
+        // --- 配置する内容＋ソフト選択（モーダルダイアログ） ---
+        stack.AddSeparator(8);
         stack.AddSection(L.T("express.contents.heading"), 4);
         stack.AddSmall(L.T("express.contents.kaihen"), 2);
         if (PlacementSession.LocalNroPath is { } local)
         {
-            stack.AddSmall(L.F("express.contents.apps", Path.GetFileName(local)), 2);
+            stack.AddSmall(L.F("express.contents.apps", Path.GetFileName(local)), 4);
         }
-        // --- 一緒に配置するソフト（「5 SD準備」と同じ共有カタログ・同じ選択） ---
-        // チェックしたソフトは下の「Expressカードへ再配置」1 回で
-        // kaiHEN 一式とまとめて配置される。
-        stack.AddSection(L.T("sd.apps.title"), 4);
-        stack.AddSmall(L.T("express.apps.note"), 4);
+
+        var selectedNames = SelectedApps.Select(app => app.Name).ToList();
+        var summaryText = selectedNames.Count == 0
+            ? L.T("sd.apps.summary.none")
+            : L.F("sd.apps.summary.some", selectedNames.Count,
+                string.Join(", ", selectedNames.Take(5)) + (selectedNames.Count > 5 ? " …" : string.Empty));
+        var summaryLabel = Theme.Label(
+            summaryText, 9f,
+            selectedNames.Count > 0 ? FontStyle.Bold : FontStyle.Regular,
+            selectedNames.Count > 0 ? Theme.Accent : Theme.Muted);
+        stack.Add(summaryLabel, Math.Max(20, StackLayout.Measure(summaryLabel.Text, stack.Width, summaryLabel.Font)), 6);
+
+        var openPicker = Theme.SecondaryButton(L.T("sd.apps.openPicker"));
+        openPicker.Enabled = !_busy;
+        openPicker.Click += OnOpenAppPickerClicked;
+        stack.AddAt(openPicker, new Rectangle(0, stack.Y, 210, 32), 4);
+        stack.AddSmall(L.T("express.apps.note"), 2);
         stack.AddSmall(L.T("express.apps.autoNote"), 4);
+
         if (_catalogStatusMessage is { } catalogStatus)
         {
             var catalogLabel = Theme.Label(
-                L.Format(catalogStatus), 8.9f, FontStyle.Regular, _catalogStatusColor);
+                L.Format(catalogStatus), 8.4f, FontStyle.Regular, _catalogStatusColor);
             stack.Add(catalogLabel,
-                Math.Max(20, StackLayout.Measure(catalogLabel.Text, stack.Width, catalogLabel.Font)), 6);
+                Math.Max(18, StackLayout.Measure(catalogLabel.Text, stack.Width, catalogLabel.Font)), 8);
         }
-        else
-        {
-            stack.Space(2);
-        }
-        foreach (var app in Catalog)
-        {
-            var appBox = Theme.CheckBox($"{app.Name}（{app.SourceText}）");
-            appBox.Checked = PlacementSession.SelectedAppIds.Contains(
-                app.Id, StringComparer.OrdinalIgnoreCase);
-            appBox.Enabled = !_busy;
-            var captured = app;
-            appBox.CheckedChanged += (_, _) =>
-            {
-                var ids = new HashSet<string>(
-                    PlacementSession.SelectedAppIds, StringComparer.OrdinalIgnoreCase);
-                if (appBox.Checked)
-                {
-                    ids.Add(captured.Id);
-                }
-                else
-                {
-                    ids.Remove(captured.Id);
-                }
-
-                // 「5 SD準備」と選択を共有する（戻ったときも同じチェック状態）。
-                PlacementSession.SetSdSelections(
-                    ids, PlacementSession.LocalNroPath, PlacementSession.IncludeS2);
-            };
-            stack.Add(appBox, 24, 2);
-        }
-
-        stack.Space(8);
 
         // --- 配置ボタン＋進捗・状況 ---
+        stack.AddSeparator(8);
         var buttonY = stack.Y;
         _installButton = Theme.PrimaryButton(L.T("express.install.button"));
         _installButton.Bounds = new Rectangle(0, buttonY, 340, 42);
@@ -301,7 +233,7 @@ internal sealed class ExpressPage : WizardPage
         cancel.Visible = _busy;
         cancel.Click += (_, _) => _cts?.Cancel();
         stack.AddAt(cancel, cancel.Bounds, 0);
-        stack.Space(buttonY + 50 - stack.Y);
+        stack.Space(buttonY + 48 - stack.Y);
 
         _progressBar = Theme.Progress();
         _progressBar.Value = Math.Clamp(_progressValue, 0, 100);
@@ -310,12 +242,30 @@ internal sealed class ExpressPage : WizardPage
         _statusLabel = Theme.Label(
             _statusMessage is { } message ? L.Format(message) : string.Empty,
             9f, FontStyle.Regular, _statusMessage is null ? Theme.Muted : _statusColor);
-        stack.Add(_statusLabel, Math.Max(22, StackLayout.Measure(_statusLabel.Text, stack.Width, _statusLabel.Font)), 12);
+        stack.Add(_statusLabel, Math.Max(20, StackLayout.Measure(_statusLabel.Text, stack.Width, _statusLabel.Font)), 10);
 
         // --- カード上の実地確認 ○/× ---
         stack.AddSection(L.T("express.card.heading"), 4);
         AddCardStatus(stack);
         stack.AddSmall(L.T("express.skipNote"), 0);
+    }
+
+    private void OnOpenAppPickerClicked(object? sender, EventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        using var dialog = new HomebrewPickerDialog(Catalog, PlacementSession.SelectedAppIds);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        PlacementSession.SetSdSelections(
+            dialog.SelectedIds, PlacementSession.LocalNroPath, PlacementSession.IncludeS2);
+        ApplyLanguage();
     }
 
     private void AddCardStatus(StackLayout stack)
@@ -378,14 +328,9 @@ internal sealed class ExpressPage : WizardPage
 
     private void RefreshCardStatus()
     {
-        if (SelectedDrive is { } drive)
-        {
-            _kaihenStatus = KaihenCardCheck.CheckCard(drive.RootPath);
-        }
-        else
-        {
-            _kaihenStatus = null;
-        }
+        _kaihenStatus = SelectedDrive is { } drive
+            ? KaihenCardCheck.CheckCard(drive.RootPath)
+            : null;
     }
 
     private async void OnInstallClicked(object? sender, EventArgs e)
@@ -487,7 +432,7 @@ internal sealed class ExpressPage : WizardPage
 
             var confirmText = L.F(
                 "express.confirm.body",
-                DriveText(drive),
+                DrivePickerSection.DriveText(drive),
                 plan.FileCount + extraFiles.Count,
                 ReleaseSource.FormatBytes(totalBytes));
             var confirm = MessageBox.Show(
@@ -561,94 +506,12 @@ internal sealed class ExpressPage : WizardPage
         }
     }
 
-    // ---- ドライブ選択（「5 SD card」「6 exFATファイル」と同じ安全判定・表示） ----
-
-    private static string DriveText(DriveCandidate drive) => L.F(
-        "sd.drive.summary",
-        SdFormat.DriveLetter(drive.RootPath) ?? drive.RootPath,
-        ReleaseSource.FormatBytes(drive.TotalSize),
-        ReleaseSource.FormatBytes(drive.FreeSpace),
-        string.IsNullOrWhiteSpace(drive.FileSystem) ? "-" : drive.FileSystem,
-        string.IsNullOrWhiteSpace(drive.Label) ? "-" : drive.Label);
-
-    private static string DriveItemText(DriveCandidate drive)
-    {
-        var category = DriveFilter.Classify(drive, SystemRoot);
-        return category is DriveCategory.Candidate or DriveCategory.Fixed
-            ? DriveText(drive)
-            : DriveText(drive) + " — " + L.F("sd.drive.cannotSelect", L.T(ReasonKey(category)));
-    }
-
-    private static string ReasonKey(DriveCategory category) => category switch
-    {
-        DriveCategory.System => "sd.drive.reason.system",
-        DriveCategory.Network => "sd.drive.reason.network",
-        DriveCategory.NoMedia => "sd.drive.reason.noMedia",
-        _ => "sd.drive.reason.other",
-    };
-
-    private void OnDriveDrawItem(object? sender, DrawItemEventArgs e)
-    {
-        if (e.Index < 0 || e.Index >= _drives.Count)
-        {
-            return;
-        }
-
-        var drive = _drives[e.Index];
-        var selectable = DriveFilter.IsSelectable(drive, SystemRoot);
-        var selected = (e.State & DrawItemState.Selected) != 0;
-        using var background = new SolidBrush(
-            selected ? SystemColors.Highlight : SystemColors.Window);
-        e.Graphics.FillRectangle(background, e.Bounds);
-        var fore = !selectable
-            ? SystemColors.GrayText
-            : selected ? SystemColors.HighlightText : Theme.Ink;
-        TextRenderer.DrawText(
-            e.Graphics,
-            DriveItemText(drive),
-            _driveCombo?.Font ?? Theme.Body(9.5f),
-            new Rectangle(e.Bounds.X + 4, e.Bounds.Y, e.Bounds.Width - 4, e.Bounds.Height),
-            fore,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        e.DrawFocusRectangle();
-    }
-
-    private void OnDriveSelectionChanged(object? sender, EventArgs e)
-    {
-        if (_syncingCombo || _driveCombo is null)
-        {
-            return;
-        }
-
-        var index = _driveCombo.SelectedIndex;
-        if (index >= 0 && index < _drives.Count &&
-            !DriveFilter.IsSelectable(_drives[index], SystemRoot))
-        {
-            var drive = _drives[index];
-            _driveNotice = Msg.Of(
-                "sd.drive.unselectable",
-                SdFormat.DriveLetter(drive.RootPath) ?? drive.RootPath,
-                L.T(ReasonKey(DriveFilter.Classify(drive, SystemRoot))));
-            ApplyLanguage();
-            return;
-        }
-
-        _selectedDrive = index;
-        _fat32Confirmed = false;
-        _driveNotice = null;
-        RefreshCardStatus();
-        ApplyLanguage();
-        RaiseStateChanged();
-    }
-
     private string DriveInfoText()
     {
         if (SelectedDrive is not { } drive)
         {
-            var hasCandidate = _drives.Any(d =>
-                DriveFilter.Classify(d, SystemRoot) == DriveCategory.Candidate);
-            var guidance = L.T(hasCandidate ? "sd.drive.pickOne" : "sd.drive.none");
-            return _driveNotice is { } notice
+            var guidance = L.T(_drivePicker.HasCandidate ? "sd.drive.pickOne" : "sd.drive.none");
+            return _drivePicker.DriveNotice is { } notice
                 ? L.Format(notice) + "\r\n" + guidance
                 : guidance;
         }
@@ -661,13 +524,13 @@ internal sealed class ExpressPage : WizardPage
             ExpressDriveVerdict.Blocked => L.T("sd.drive.blocked"),
             _ => L.T("sd.drive.notReady"),
         };
-        var text = DriveText(drive) + "\r\n" + note;
+        var text = DrivePickerSection.DriveText(drive) + "\r\n" + note;
         if (DriveFilter.Classify(drive, SystemRoot) == DriveCategory.Fixed)
         {
             text += "\r\n" + L.T("sd.drive.fixedWarn");
         }
 
-        if (_driveNotice is { } n)
+        if (_drivePicker.DriveNotice is { } n)
         {
             text += "\r\n" + L.Format(n);
         }
@@ -685,43 +548,10 @@ internal sealed class ExpressPage : WizardPage
             return;
         }
 
-        var previousRoot = preserveRootPath ?? SelectedDrive?.RootPath;
-        _allDrives.Clear();
-        foreach (var drive in DriveInfo.GetDrives())
-        {
-            try
-            {
-                _allDrives.Add(new DriveCandidate(
-                    drive.RootDirectory.FullName,
-                    drive.IsReady ? drive.VolumeLabel : string.Empty,
-                    drive.DriveType.ToString(),
-                    drive.IsReady ? drive.DriveFormat : string.Empty,
-                    drive.IsReady ? drive.TotalSize : 0,
-                    drive.IsReady ? drive.AvailableFreeSpace : 0,
-                    drive.IsReady));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // 読めないドライブは候補から外す。
-            }
-        }
-
-        _driveNotice = null;
-        ApplyDriveFilter(previousRoot);
+        _drivePicker.Rescan(preserveRootPath);
         RefreshCardStatus();
         ApplyLanguage();
         RaiseStateChanged();
-    }
-
-    private void ApplyDriveFilter(string? preserveRootPath)
-    {
-        _drives = DriveFilter.Filter(_allDrives, SystemRoot, _showAllDrives).ToList();
-        _selectedDrive = DriveFilter.ResolveSelection(_drives, SystemRoot, preserveRootPath);
-        if (!string.IsNullOrEmpty(preserveRootPath) && _selectedDrive < 0)
-        {
-            _driveNotice = Msg.Of("sd.drive.selectionCleared");
-            _fat32Confirmed = false;
-        }
     }
 
     private void UpdateInstallButton()

@@ -110,7 +110,10 @@ public static class LanguageDetector
 
     public static AppLanguage DetectFromOs()
     {
-        return Detect(NativeLanguage.TryGetUserDefaultUiLanguage(), CultureInfo.InstalledUICulture);
+        var fallback = !string.IsNullOrEmpty(CultureInfo.CurrentUICulture.Name)
+            ? CultureInfo.CurrentUICulture
+            : CultureInfo.InstalledUICulture;
+        return Detect(NativeLanguage.TryGetUserDefaultUiLanguage(), fallback);
     }
 
     /// <summary>アプリ起動時: 保存済みがあれば優先、無ければ OS の UI 言語から判定。</summary>
@@ -129,12 +132,38 @@ public static class LanguageDetector
 
     public static AppLanguage Detect(int? uiLanguageId, CultureInfo installedUiCulture)
     {
-        if (uiLanguageId is { } id)
+        if (uiLanguageId is { } id && id > 0)
         {
             return FromLanguageId(id);
         }
 
-        return FromLanguageId(installedUiCulture.LCID);
+        return FromCulture(installedUiCulture);
+    }
+
+    /// <summary>CultureInfo から表示言語を決める（対応 6 言語以外は英語）。</summary>
+    public static AppLanguage FromCulture(CultureInfo? culture)
+    {
+        if (culture is null || string.IsNullOrEmpty(culture.Name))
+        {
+            return AppLanguage.English;
+        }
+
+        var byIso = culture.TwoLetterISOLanguageName.ToLowerInvariant() switch
+        {
+            "ja" => AppLanguage.Japanese,
+            "es" => AppLanguage.Spanish,
+            "zh" => AppLanguage.Chinese,
+            "pt" => AppLanguage.Portuguese,
+            "ko" => AppLanguage.Korean,
+            "en" => AppLanguage.English,
+            _ => (AppLanguage?)null,
+        };
+        if (byIso is { } matched)
+        {
+            return matched;
+        }
+
+        return FromLanguageId(culture.LCID);
     }
 
     /// <summary>
@@ -146,7 +175,7 @@ public static class LanguageDetector
         return (languageId & 0x3FF) == JapanesePrimaryLanguageId;
     }
 
-    /// <summary>言語 ID のプライマリ言語から表示言語を決める（未知は英語）。</summary>
+    /// <summary>言語 ID のプライマリ言語から表示言語を決める（6 言語以外は英語）。</summary>
     public static AppLanguage FromLanguageId(int languageId)
     {
         return (languageId & 0x3FF) switch
@@ -166,12 +195,13 @@ internal static class NativeLanguage
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern ushort GetUserDefaultUILanguage();
 
-    /// <summary>取得できない環境（Linux など）では null を返す。</summary>
+    /// <summary>取得できない環境（Linux など）や 0 の場合は null を返す。</summary>
     public static int? TryGetUserDefaultUiLanguage()
     {
         try
         {
-            return GetUserDefaultUILanguage();
+            var id = GetUserDefaultUILanguage();
+            return id == 0 ? null : id;
         }
         catch (Exception)
         {

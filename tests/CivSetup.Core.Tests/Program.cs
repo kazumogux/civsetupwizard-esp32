@@ -73,6 +73,24 @@ internal static class Program
             True(Enum.IsDefined(language), "detected");
         });
 
+        Test("6 言語以外はすべて英語にフォールバックし、0 やカスタムカルチャでも正しく判定する", () =>
+        {
+            // 非対応言語 ID（仏・独・露・伊・アラビア語など）→ 英語
+            Equal(AppLanguage.English, LanguageDetector.Detect(0x040C, CultureInfo.InvariantCulture), "fr-FR id -> en");
+            Equal(AppLanguage.English, LanguageDetector.Detect(0x0407, CultureInfo.InvariantCulture), "de-DE id -> en");
+            Equal(AppLanguage.English, LanguageDetector.Detect(0x0419, CultureInfo.InvariantCulture), "ru-RU id -> en");
+            Equal(AppLanguage.English, LanguageDetector.Detect(0x0410, CultureInfo.InvariantCulture), "it-IT id -> en");
+
+            // UI 言語 ID が 0 のときは CultureInfo フォールバック（カスタム LCID 含む）
+            Equal(AppLanguage.Japanese, LanguageDetector.Detect(0, CultureInfo.GetCultureInfo("ja-JP")), "0 -> ja-JP");
+            Equal(AppLanguage.Chinese, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("zh-Hans")), "zh-Hans -> zh");
+            Equal(AppLanguage.Spanish, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("es-419")), "es-419 -> es");
+            Equal(AppLanguage.Portuguese, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("pt-PT")), "pt-PT -> pt");
+            Equal(AppLanguage.Korean, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("ko-KR")), "ko-KR -> ko");
+            Equal(AppLanguage.English, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("fr-FR")), "fr-FR -> en");
+            Equal(AppLanguage.English, LanguageDetector.Detect(null, CultureInfo.GetCultureInfo("th-TH")), "th-TH -> en");
+        });
+
         Section("Strings（リソース表）");
 
         Test("ja と en のキー集合が完全に一致する", () =>
@@ -240,7 +258,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v0.2.3", AppVersion.Display, "version display");
+            Equal("v1.0.0", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -3227,27 +3245,75 @@ internal static class Program
                 "express page has already-enabled confirmation");
             False(expressPage.Contains("_companions.Build(stack", StringComparison.Ordinal),
                 "express page has no companion picker");
-            // 1 ページ目のショートカット: 自己責任チェックの下に
-            // 「導入済みでExpressカードにkaiHEN再配置のみ行う」。
-            // 自己責任が入るまで押せず、外すと解除され、「次へ」で
-            // 「10 Express」へ直接飛び、戻ると 1 ページ目へ帰る。
+            // 1 ページ目のコース選択: 自己責任チェックの下に
+            // 通常セットアップ / Express再配置のみのラジオを置き、
+            // 自己責任が入るまで押せず、動的ルート計画（WizardFlowPlanner）で
+            // 必要なステップだけを表示する。
             var disclaimerPage = File.ReadAllText(Path.Combine(
                 root!, "src", "CivSetupWizard", "UI", "Pages", "DisclaimerPage.cs"));
             True(disclaimerPage.IndexOf("s1.agree", StringComparison.Ordinal)
                     < disclaimerPage.IndexOf("s1.expressOnly", StringComparison.Ordinal),
-                "express shortcut below agree checkbox");
-            True(disclaimerPage.Contains("_expressOnlyCheck.Enabled = _accepted", StringComparison.Ordinal),
-                "shortcut disabled until agree checked");
-            True(disclaimerPage.Contains("typeof(ExpressPage)", StringComparison.Ordinal),
-                "shortcut jumps to express page");
+                "express course option below agree checkbox");
+            True(disclaimerPage.Contains("_expressOnlyRadio.Enabled = _accepted", StringComparison.Ordinal),
+                "course option disabled until agree checked");
+            True(disclaimerPage.Contains("WizardFlowPlanner.Plan", StringComparison.Ordinal),
+                "disclaimer previews dynamic step count");
             Equal("導入済みでExpressカードにkaiHEN再配置のみ行う",
                 Strings.Ja["s1.expressOnly"], "ja express shortcut label");
             True(mainForm.Contains("PlacementSession.SetExFatChoice(ExFatChoice.SkipOrAlreadyActivated)", StringComparison.Ordinal),
                 "shortcut records already-activated");
-            True(mainForm.Contains("_history", StringComparison.Ordinal),
-                "back returns to page 1 after jump");
+            True(mainForm.Contains("WizardFlowPlanner.Plan", StringComparison.Ordinal),
+                "main form uses dynamic step planner");
             True(Strings.Ja.ContainsKey("chip.express"), "ja chip express");
             True(Strings.En.ContainsKey("express.title"), "en express title");
+        });
+
+        Test("動的ステップ遷移（WizardFlowPlanner）: コースごとに空画面を省いた最短ステップになる", () =>
+        {
+            // Express再配置のみ: 3 ステップ
+            var expressOnly = WizardFlowPlanner.Plan(
+                new WizardCourseConfig(WizardMode.ExpressOnly, false, true, PlacementRoute.SdCard));
+            Equal(3, expressOnly.Count, "express only count");
+            Equal(WizardStepId.Disclaimer, expressOnly[0], "express only 0");
+            Equal(WizardStepId.Express, expressOnly[1], "express only 1");
+            Equal(WizardStepId.Finish, expressOnly[2], "express only 2");
+
+            // SD経由・exFATなし・ESP32書込済み: 6 ステップ（空画面なし）
+            var sdMinimal = WizardFlowPlanner.Plan(
+                new WizardCourseConfig(WizardMode.FullSetup, SkipEsp32Flash: true, IncludeExFat: false, PlacementRoute.SdCard));
+            Equal(6, sdMinimal.Count, "sd minimal count");
+            False(sdMinimal.Contains(WizardStepId.Firmware), "skip flash");
+            False(sdMinimal.Contains(WizardStepId.ExFatFiles), "no exfat files");
+            False(sdMinimal.Contains(WizardStepId.Apps), "no empty ftp apps page on sd route");
+            False(sdMinimal.Contains(WizardStepId.ExFat), "no exfat page");
+            False(sdMinimal.Contains(WizardStepId.Express), "no express page");
+
+            // SD経由・exFATあり・初回: 10 ステップ（Apps 空画面なし）
+            var sdFull = WizardFlowPlanner.Plan(
+                new WizardCourseConfig(WizardMode.FullSetup, SkipEsp32Flash: false, IncludeExFat: true, PlacementRoute.SdCard));
+            Equal(10, sdFull.Count, "sd full count");
+            True(sdFull.Contains(WizardStepId.Firmware), "includes firmware");
+            True(sdFull.Contains(WizardStepId.ExFatFiles), "includes exfat files");
+            False(sdFull.Contains(WizardStepId.Apps), "excludes apps on sd route");
+            True(sdFull.Contains(WizardStepId.ExFat), "includes exfat");
+            True(sdFull.Contains(WizardStepId.Express), "includes express");
+
+            // FTP経由・exFATあり・初回: 10 ステップ（ExFatFiles 空画面なし・Apps あり）
+            var ftpFull = WizardFlowPlanner.Plan(
+                new WizardCourseConfig(WizardMode.FullSetup, SkipEsp32Flash: false, IncludeExFat: true, PlacementRoute.Ftp));
+            Equal(10, ftpFull.Count, "ftp full count");
+            False(ftpFull.Contains(WizardStepId.ExFatFiles), "excludes exfat files on ftp route");
+            True(ftpFull.Contains(WizardStepId.Apps), "includes apps on ftp route");
+            True(ftpFull.Contains(WizardStepId.ExFat), "includes exfat on ftp route");
+
+            // FTP経由・exFATなし・初回: 8 ステップ
+            var ftpNoExFat = WizardFlowPlanner.Plan(
+                new WizardCourseConfig(WizardMode.FullSetup, SkipEsp32Flash: false, IncludeExFat: false, PlacementRoute.Ftp));
+            Equal(8, ftpNoExFat.Count, "ftp no exfat count");
+            True(ftpNoExFat.Contains(WizardStepId.Apps), "includes apps");
+            False(ftpNoExFat.Contains(WizardStepId.ExFatFiles), "no exfat files");
+            False(ftpNoExFat.Contains(WizardStepId.ExFat), "no exfat");
+            False(ftpNoExFat.Contains(WizardStepId.Express), "no express");
         });
 
         Test("Express再配置: exFATは可、FAT32は確認必須、他形式/固定はブロック、任意で進める", () =>

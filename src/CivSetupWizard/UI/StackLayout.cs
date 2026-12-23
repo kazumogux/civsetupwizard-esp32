@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using CivSetup.Core.Localization;
 
 namespace CivSetupWizard.UI;
 
@@ -168,6 +169,92 @@ internal sealed class StackLayout
         return box;
     }
 
+    /// <summary>
+    /// 次へ進むために必須のチェックボックスを強調枠で配置する。
+    /// 未チェック時は温かみのあるアンバー枠＋[必須]表示、チェック済みは淡い緑枠＋✓に変化させ、
+    /// 任意チェックと視覚的に明確に区別する。
+    /// </summary>
+    public Panel AddRequiredCheck(
+        string checkText,
+        bool isChecked,
+        bool enabled,
+        Action<bool> onChanged,
+        out CheckBox checkBox,
+        int gapAfter = 8,
+        int indent = 0,
+        string? noteText = null)
+    {
+        var boxWidth = _width - indent;
+        var prefix = isChecked ? "✓ " : L.T("req.badge") + " ";
+        var displayText = prefix + checkText;
+
+        var check = new CheckBox
+        {
+            Text = displayText,
+            Checked = isChecked,
+            Enabled = enabled,
+            AutoSize = false,
+            Font = Theme.Bold(9.5f),
+            ForeColor = isChecked ? Theme.AccentDark : Theme.WarnText,
+            BackColor = isChecked ? Theme.AccentSoft : Theme.WarnSoft,
+            Cursor = enabled ? Cursors.Hand : Cursors.Default,
+        };
+        var checkHeight = Math.Max(22, Measure(displayText, boxWidth - 44, check.Font) + 2);
+
+        Label? note = null;
+        var noteHeight = 0;
+        if (!string.IsNullOrWhiteSpace(noteText))
+        {
+            note = Theme.Label(noteText, 8.4f, FontStyle.Regular, Theme.Muted);
+            note.BackColor = isChecked ? Theme.AccentSoft : Theme.WarnSoft;
+            noteHeight = Measure(noteText, boxWidth - 28, note.Font);
+        }
+
+        var boxHeight = 8 + checkHeight + (noteHeight > 0 ? 4 + noteHeight : 0) + 8;
+        var box = new Panel
+        {
+            Bounds = new Rectangle(_left + indent, Y, boxWidth, boxHeight),
+            BackColor = isChecked ? Theme.AccentSoft : Theme.WarnSoft,
+        };
+
+        var bar = new Panel
+        {
+            Bounds = new Rectangle(0, 0, 3, boxHeight),
+            BackColor = isChecked ? Theme.Accent : Theme.WarnBorder,
+        };
+
+        check.Bounds = new Rectangle(12, 8, boxWidth - 20, checkHeight);
+        check.CheckedChanged += (_, _) =>
+        {
+            var nowChecked = check.Checked;
+            var bg = nowChecked ? Theme.AccentSoft : Theme.WarnSoft;
+            box.BackColor = bg;
+            bar.BackColor = nowChecked ? Theme.Accent : Theme.WarnBorder;
+            check.BackColor = bg;
+            check.ForeColor = nowChecked ? Theme.AccentDark : Theme.WarnText;
+            check.Text = (nowChecked ? "✓ " : L.T("req.badge") + " ") + checkText;
+            if (note is not null)
+            {
+                note.BackColor = bg;
+            }
+
+            onChanged(nowChecked);
+        };
+
+        box.Controls.Add(bar);
+        box.Controls.Add(check);
+        if (note is not null)
+        {
+            note.Bounds = new Rectangle(14, 8 + checkHeight + 4, boxWidth - 24, noteHeight);
+            box.Controls.Add(note);
+        }
+
+        _host.Controls.Add(box);
+        Y = box.Bottom + gapAfter;
+        checkBox = check;
+        return box;
+    }
+
     public T Add<T>(T control, int height, int gapAfter = 8) where T : Control
     {
         control.Bounds = new Rectangle(_left, Y, _width, height);
@@ -220,6 +307,22 @@ internal sealed class StackLayout
         var line = new SeparatorLine { Bounds = new Rectangle(_left, Y, _width, 1) };
         _host.Controls.Add(line);
         Y += 1 + gapAfter;
+    }
+
+    /// <summary>折りたたみ見出しリンク（▸ / ▾）。クリックで開閉するセクション用。</summary>
+    public LinkLabel AddToggleLink(string text, Action onToggle, int gapAfter = 6, int indent = 0)
+    {
+        var link = Theme.Link(text);
+        link.Font = Theme.Bold(9.2f);
+        link.LinkBehavior = LinkBehavior.HoverUnderline;
+        link.AutoSize = false;
+        var width = _width - indent;
+        var height = Math.Max(22, Measure(text, width, link.Font));
+        link.Bounds = new Rectangle(_left + indent, Y, width, height);
+        link.LinkClicked += (_, _) => onToggle();
+        _host.Controls.Add(link);
+        Y += height + gapAfter;
+        return link;
     }
 
     public void Space(int pixels) => Y += Math.Max(0, pixels);

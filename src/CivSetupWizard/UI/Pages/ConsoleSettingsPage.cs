@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using CivSetup.Core;
 using CivSetup.Core.Localization;
+using CivSetup.Core.Placement;
 
 namespace CivSetupWizard.UI.Pages;
 
@@ -9,6 +10,8 @@ namespace CivSetupWizard.UI.Pages;
 internal sealed class ConsoleSettingsPage : WizardPage
 {
     public override string ChipKey => "chip.console";
+
+    public override WizardStepId StepId => WizardStepId.ConsoleSettings;
 
     public override string TitleKey => "s4.title";
 

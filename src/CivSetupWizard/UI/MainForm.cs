@@ -10,52 +10,54 @@ using CivSetupWizard.UI.Pages;
 namespace CivSetupWizard.UI;
 
 /// <summary>
-/// 上部バー（ブランド + 言語切替）→ ステップチップ → 中央寄せカード → フッタ、の構成。
-/// 寸法は Layout クラスに集約している。
+/// 上部バー（ブランド + 表示倍率 + 言語プルダウン）→ 動的ステップチップ → 中央寄せカード → フッタ、の構成。
+/// 選択されたコースに応じて必要なステップだけを動的に並べ、空の通過画面を排除する。
 /// </summary>
 public sealed class MainForm : Form
 {
+    private static readonly AppLanguage[] Languages =
+    {
+        AppLanguage.Japanese,
+        AppLanguage.English,
+        AppLanguage.Spanish,
+        AppLanguage.Chinese,
+        AppLanguage.Portuguese,
+        AppLanguage.Korean,
+    };
+
     private readonly StepChips _chips = new();
-    private readonly LanguageSwitch _languageSwitch = new();
     private readonly Panel _content = new BufferedPanel();
     private readonly Label _brand = Theme.Label(string.Empty, 15f, FontStyle.Bold, Theme.Ink);
     private readonly Label _subtitle = Theme.Label(string.Empty, 8.4f, FontStyle.Regular, Theme.Muted);
-    private readonly Label _hint = Theme.Label(string.Empty, 8.6f, FontStyle.Regular, Theme.Muted);
+    private readonly Label _hint = Theme.Label(string.Empty, 8.8f, FontStyle.Regular, Theme.Muted);
     private readonly Button _back = Theme.SecondaryButton(string.Empty);
     private readonly Button _next = Theme.PrimaryButton(string.Empty);
-    private readonly Label _scaleLabel = Theme.Label(string.Empty, 9.8f, FontStyle.Regular, Theme.Muted);
+    private readonly Label _scaleLabel = Theme.Label(string.Empty, 9.2f, FontStyle.Regular, Theme.Muted);
     private readonly ComboBox _scaleCombo = Theme.Combo();
+    private readonly Label _langLabel = Theme.Label(string.Empty, 9.2f, FontStyle.Regular, Theme.Muted);
+    private readonly ComboBox _langCombo = Theme.Combo();
     private bool _syncingScaleCombo;
-    // ウィンドウの 100% 相当サイズ（論理サイズ）。ユーザーの手動リサイズで
-    // 更新し、倍率変更時は 論理サイズ × 新倍率 で実寸を決める。
-    // 実寸同士の比率でリサイズすると、作業領域クランプや最大化で
-    // 膨らんだ分が残って 200% → 100% で元の大きさに戻らない。
+    private bool _syncingLangCombo;
+
     private double _logicalWidth;
     private double _logicalHeight;
-    // 倍率変更に伴うプログラム的なリサイズ中は論理サイズを更新しない
-    // （クランプされた実寸で論理サイズを上書きしないため）。
     private bool _applyingScaleSize;
-    // 最大化・最小化から通常表示へ戻った直後のリサイズは、復帰サイズが
-    // クランプされていた場合に論理サイズを縮めてしまうため覚えない。
     private bool _restoreResizePending;
     private bool _fullScreen;
     private FormWindowState _stateBeforeFullScreen;
     private Rectangle _boundsBeforeFullScreen;
-    private readonly List<WizardPage> _pages = new();
-    // 「戻る」の履歴。1 → 10 Express のような飛び越しでも元のページへ戻れる。
-    private readonly List<int> _history = new();
+
+    private readonly Dictionary<WizardStepId, WizardPage> _allPages = new();
+    private List<WizardPage> _activePages = new();
     private readonly SettingsStore _settings = SettingsStore.CreateDefault();
     private int _index = -1;
+    private int _maxReachedIndex;
 
     public MainForm()
     {
-        // 保存済みの表示倍率（ページ構築前に決める）
         Theme.ScalePercent = _settings.LoadUiScalePercent();
-
-        // 保存済みの言語 → 無ければ OS の UI 言語
         L.SetLanguage(LanguageDetector.ResolveForApp(_settings.LoadLanguage()));
 
-        // アプリアイコン（タイトルバー / タスクバー）。埋め込みリソースから読む。
         try
         {
             using var iconStream = typeof(MainForm).Assembly
@@ -70,10 +72,9 @@ public sealed class MainForm : Form
             // アイコンが読めなくても起動は止めない。
         }
 
-        // 保存済みの配置経路（SD カード経由 / FTP 経由）→ 無ければ SD 経由
-        PlacementSession.SetRoute(_settings.LoadPlacementRoute() ?? PlacementRoutes.Default);
+        var savedRoute = _settings.LoadPlacementRoute() ?? PlacementRoutes.Default;
+        PlacementSession.SetCourse(WizardCourseConfig.Default(savedRoute));
 
-        // 前回の配置記録（配置成功時のみ保存）を復元し、各ページ表示と一致させる。
         var record = _settings.LoadPlacementRecord();
         if (record.InstallerPlaced || record.Companions.Count > 0 || record.Files.Count > 0)
         {
@@ -82,21 +83,16 @@ public sealed class MainForm : Form
 
         Text = $"{L.T("app.title")} {AppVersion.Display}";
         StartPosition = FormStartPosition.CenterScreen;
-        // リサイズ可能にする。固定サイズだと、高 DPI（OS の拡大表示）や
-        // 小さい画面でウィンドウ下部（「次へ」ボタン）が画面外に出てしまう。
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = true;
         MinimumSize = new Size(Theme.S(760), Theme.S(540));
         KeyPreview = true;
         AutoScaleMode = AutoScaleMode.None;
-        // 初期サイズは作業領域（タスクバーを除く表示範囲）に収める。
+
         var workingArea = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, UiLayout.WindowWidth, UiLayout.WindowHeight);
         ClientSize = new Size(
             Math.Min(UiLayout.WindowWidth, Math.Max(MinimumSize.Width, workingArea.Width - 16)),
             Math.Min(UiLayout.WindowHeight, Math.Max(MinimumSize.Height, workingArea.Height - 16)));
-        // 論理サイズの初期値は既定サイズ（枠の分を含む外寸）。
-        // 作業領域が狭くて初期表示がクランプされても、論理サイズは
-        // 既定のままにし、倍率を下げたときに既定へ戻るようにする。
         (_logicalWidth, _logicalHeight) = UiScale.ToLogical(
             UiLayout.WindowWidth + (Width - ClientSize.Width),
             UiLayout.WindowHeight + (Height - ClientSize.Height),
@@ -107,10 +103,11 @@ public sealed class MainForm : Form
 
         BuildPages();
         BuildChrome();
+        RebuildActivePages(keepCurrentPage: false);
         ShowPage(0);
     }
 
-    private WizardPage? CurrentPage => _index >= 0 && _index < _pages.Count ? _pages[_index] : null;
+    private WizardPage? CurrentPage => _index >= 0 && _index < _activePages.Count ? _activePages[_index] : null;
 
     private void BuildChrome()
     {
@@ -120,7 +117,7 @@ public sealed class MainForm : Form
         _back.Text = L.T("nav.back");
         _next.Text = L.T("nav.next");
 
-        // 表示倍率プルダウン（100 / 125 / 150 / 200%）。選ぶと即時適用して保存する。
+        // 表示倍率プルダウン（ヘッダ右上へ移動）
         _scaleCombo.BackColor = Theme.Card;
         _scaleCombo.ForeColor = Theme.Ink;
         _scaleCombo.FlatStyle = FlatStyle.Flat;
@@ -141,48 +138,85 @@ public sealed class MainForm : Form
             ApplyScale(UiScale.AllowedPercents[_scaleCombo.SelectedIndex], resizeWindow: true);
         };
 
+        // 言語プルダウン（幅 504px の6連ボタンから省スペースなプルダウンへ）
+        _langCombo.BackColor = Theme.Card;
+        _langCombo.ForeColor = Theme.Ink;
+        _langCombo.FlatStyle = FlatStyle.Flat;
+        _langCombo.Cursor = Cursors.Hand;
+        foreach (var language in Languages)
+        {
+            _langCombo.Items.Add(language.DisplayName());
+        }
+
+        SyncLangCombo();
+        _langCombo.SelectedIndexChanged += (_, _) =>
+        {
+            if (_syncingLangCombo || _langCombo.SelectedIndex < 0)
+            {
+                return;
+            }
+
+            SwitchLanguage(Languages[_langCombo.SelectedIndex]);
+        };
+
+        _chips.StepClicked += (_, targetIndex) =>
+        {
+            if (CurrentPage is { IsBusy: true })
+            {
+                return;
+            }
+
+            if (targetIndex >= 0 && targetIndex < _activePages.Count && targetIndex <= _maxReachedIndex)
+            {
+                ShowPage(targetIndex);
+            }
+        };
+
         _back.Click += (_, _) => GoBack();
         _next.Click += (_, _) => GoNext();
-
-        _languageSwitch.SetValue(L.Current);
-        _languageSwitch.ValueChanged += (_, _) => SwitchLanguage(_languageSwitch.Value);
 
         Controls.Add(_chips);
         Controls.Add(_content);
         Controls.Add(_brand);
         Controls.Add(_subtitle);
-        Controls.Add(_languageSwitch);
-        Controls.Add(_hint);
         Controls.Add(_scaleLabel);
         Controls.Add(_scaleCombo);
+        Controls.Add(_langLabel);
+        Controls.Add(_langCombo);
+        Controls.Add(_hint);
         Controls.Add(_back);
         Controls.Add(_next);
 
-        // フッタ（ヒント・戻る・次へ）は本文より常に手前に出す。
         _hint.BringToFront();
-        _scaleLabel.BringToFront();
-        _scaleCombo.BringToFront();
         _back.BringToFront();
         _next.BringToFront();
+        _scaleLabel.BringToFront();
+        _scaleCombo.BringToFront();
+        _langLabel.BringToFront();
+        _langCombo.BringToFront();
     }
 
     private void BuildPages()
     {
         var downloader = new HttpDownloader();
-        _pages.Add(new DisclaimerPage());
-        _pages.Add(new PreparationPage());
-        _pages.Add(new FirmwarePage());
-        _pages.Add(new ConsoleSettingsPage());
-        _pages.Add(new SdPreparationPage(downloader));
-        _pages.Add(new ExFatFilesPage());
-        _pages.Add(new AutoloaderPage());
-        _pages.Add(new AppsPage(downloader));
-        _pages.Add(new ExFatPage());
-        _pages.Add(new ExpressPage(downloader));
-        _pages.Add(new FinishPage());
-
-        foreach (var page in _pages)
+        WizardPage[] all =
         {
+            new DisclaimerPage(),
+            new PreparationPage(),
+            new FirmwarePage(),
+            new ConsoleSettingsPage(),
+            new SdPreparationPage(downloader),
+            new ExFatFilesPage(),
+            new AutoloaderPage(),
+            new AppsPage(downloader),
+            new ExFatPage(),
+            new ExpressPage(downloader),
+            new FinishPage(),
+        };
+
+        foreach (var page in all)
+        {
+            _allPages[page.StepId] = page;
             page.Dock = DockStyle.Fill;
             page.Visible = false;
             page.StateChanged += (sender, _) =>
@@ -193,12 +227,17 @@ public sealed class MainForm : Form
                 }
             };
 
+            page.CourseChanged += (_, _) =>
+            {
+                RebuildActivePages(keepCurrentPage: true);
+                UpdateChrome();
+            };
+
             page.NavigationRequested += (_, pageType) =>
             {
-                var target = _pages.FindIndex(candidate => pageType.IsInstanceOfType(candidate));
+                var target = _activePages.FindIndex(candidate => pageType.IsInstanceOfType(candidate));
                 if (target >= 0 && target != _index)
                 {
-                    _history.Add(_index);
                     ShowPage(target);
                 }
             };
@@ -206,8 +245,46 @@ public sealed class MainForm : Form
             page.Initialize();
             _content.Controls.Add(page);
         }
+    }
 
-        _chips.SetLabels(_pages.Select(page => L.T(page.ChipKey)));
+    /// <summary>
+    /// 選択中のコースに応じて有効ページ一覧とステップチップを組み直す。
+    /// </summary>
+    private void RebuildActivePages(bool keepCurrentPage)
+    {
+        var current = keepCurrentPage ? CurrentPage : null;
+        var plan = WizardFlowPlanner.Plan(PlacementSession.Course);
+        _activePages = plan.Select(id => _allPages[id]).ToList();
+
+        if (current is not null)
+        {
+            var newIndex = _activePages.IndexOf(current);
+            if (newIndex >= 0)
+            {
+                _index = newIndex;
+                // Step 1 でコースを変えた場合は到達履歴をリセットして矛盾を防ぐ。
+                if (current.StepId == WizardStepId.Disclaimer)
+                {
+                    _maxReachedIndex = 0;
+                }
+                else
+                {
+                    _maxReachedIndex = Math.Min(_maxReachedIndex, _activePages.Count - 1);
+                    _maxReachedIndex = Math.Max(_maxReachedIndex, _index);
+                }
+            }
+            else
+            {
+                _index = Math.Clamp(_index, 0, _activePages.Count - 1);
+                _maxReachedIndex = Math.Min(_maxReachedIndex, _activePages.Count - 1);
+            }
+        }
+        else
+        {
+            _maxReachedIndex = 0;
+        }
+
+        _chips.SetLabels(_activePages.Select(page => L.T(page.ChipKey)));
     }
 
     private void SwitchLanguage(AppLanguage language)
@@ -225,23 +302,21 @@ public sealed class MainForm : Form
         _subtitle.Text = L.T("app.subtitle");
         _back.Text = L.T("nav.back");
 
-        // 全ページを今の言語で組み直す（状態はページ側のフィールドに残している）
-        foreach (var page in _pages)
+        foreach (var page in _allPages.Values)
         {
             page.ApplyLanguage();
         }
 
-        _chips.SetLabels(_pages.Select(page => L.T(page.ChipKey)));
+        _chips.SetLabels(_activePages.Select(page => L.T(page.ChipKey)));
+        SyncLangCombo();
         UpdateChrome();
     }
 
-    /// <summary>表示倍率を切り替えて保存し、全ページと外枠を作り直す。</summary>
     private void ApplyScale(int percent, bool resizeWindow)
     {
         var normalized = UiScale.Normalize(percent);
         if (normalized == Theme.ScalePercent && resizeWindow)
         {
-            // プルダウンで同じ倍率を選び直した等、同じ倍率なら何もしない。
             return;
         }
 
@@ -250,16 +325,9 @@ public sealed class MainForm : Form
 
         if (resizeWindow)
         {
-            // 実寸は 論理サイズ × 新倍率 で決定的に決める。
-            // 作業領域でクランプされても論理サイズは保持されるので、
-            // 倍率を戻せば元の大きさに正確に戻る。
-            // 最大化・全画面中はその状態を維持し、復帰サイズだけ
-            // 新しい倍率の実寸に合わせる。
             _applyingScaleSize = true;
             try
             {
-                // 先に最小サイズを新しい倍率へ下げる（上げるときも下げる前だと
-                // 縮小が旧倍率の最小サイズで止まってしまう）。
                 MinimumSize = new Size(Theme.S(760), Theme.S(540));
                 var workingArea = Screen.FromControl(this).WorkingArea;
                 var (actualWidth, actualHeight) = UiScale.ToActual(
@@ -282,16 +350,12 @@ public sealed class MainForm : Form
                 }
                 else if (WindowState == FormWindowState.Maximized)
                 {
-                    // 最大化は維持する。ただし解除したとき旧倍率の大きさに
-                    // 戻らないよう、復帰サイズだけ合わせる。
                     SetRestoreBounds(newSize);
                 }
                 else if (WindowState == FormWindowState.Normal)
                 {
                     var center = new Point(Left + Width / 2, Top + Height / 2);
                     Size = newSize;
-                    // 中心を保ちつつ作業領域からはみ出さない位置へ寄せる
-                    // （縮小時に左上へ張り付いたままにならないように）。
                     Location = ClampLocation(
                         new Point(center.X - newSize.Width / 2, center.Y - newSize.Height / 2),
                         newSize, workingArea);
@@ -308,13 +372,12 @@ public sealed class MainForm : Form
         }
 
         RefreshChromeFonts();
-        foreach (var page in _pages)
+        foreach (var page in _allPages.Values)
         {
             page.ApplyLanguage();
         }
 
         _chips.Invalidate();
-        _languageSwitch.Invalidate();
         UpdateChrome();
         PerformLayout();
         Invalidate(true);
@@ -324,16 +387,18 @@ public sealed class MainForm : Form
     {
         _brand.Font = Theme.BoldScaled(15f);
         _subtitle.Font = Theme.BodyScaled(8.4f);
-        _hint.Font = Theme.BodyScaled(8.6f);
+        _hint.Font = Theme.BodyScaled(8.8f);
         _back.Font = Theme.BodyScaled(9.8f);
         _next.Font = Theme.BoldScaled(10f);
-        _scaleLabel.Font = Theme.BodyScaled(9.8f);
-        _scaleCombo.Font = Theme.BodyScaled(9.8f);
-        _scaleCombo.ItemHeight = Theme.S(24);
+        _scaleLabel.Font = Theme.BodyScaled(9.2f);
+        _scaleCombo.Font = Theme.BodyScaled(9.2f);
+        _scaleCombo.ItemHeight = Theme.S(22);
+        _langLabel.Font = Theme.BodyScaled(9.2f);
+        _langCombo.Font = Theme.BodyScaled(9.2f);
+        _langCombo.ItemHeight = Theme.S(22);
         Font = Theme.BodyScaled();
     }
 
-    /// <summary>F11: 枠なし全画面と通常表示を切り替える。</summary>
     private void ToggleFullScreen()
     {
         if (!_fullScreen)
@@ -346,8 +411,6 @@ public sealed class MainForm : Form
         }
         else
         {
-            // 復帰時のリサイズで論理サイズを上書きしない
-            // （復帰サイズが作業領域でクランプされていた場合に備える）。
             _applyingScaleSize = true;
             try
             {
@@ -398,26 +461,34 @@ public sealed class MainForm : Form
 
     private void ShowPage(int index)
     {
-        if (index < 0 || index >= _pages.Count)
+        if (index < 0 || index >= _activePages.Count)
         {
             return;
         }
 
-        CurrentPage?.OnLeave();
-
-        _index = index;
-        var page = _pages[index];
-
-        _content.SuspendLayout();
-        foreach (var candidate in _pages)
+        // 切り替え途中の描画（旧ページの残像・組み替え途中の表示）を出さないよう、
+        // 表示切替と OnEnter の更新が終わるまでウィンドウ描画を止める。
+        using (RedrawScope.Lock(this))
         {
-            candidate.Visible = ReferenceEquals(candidate, page);
+            CurrentPage?.OnLeave();
+
+            _index = index;
+            _maxReachedIndex = Math.Max(_maxReachedIndex, index);
+            var page = _activePages[index];
+
+            _content.SuspendLayout();
+            foreach (var candidate in _allPages.Values)
+            {
+                candidate.Visible = ReferenceEquals(candidate, page);
+            }
+
+            _content.ResumeLayout();
+
+            page.OnEnter();
+            UpdateChrome();
         }
 
-        _content.ResumeLayout();
-
-        page.OnEnter();
-        UpdateChrome();
+        _content.Refresh();
     }
 
     private void GoNext()
@@ -428,43 +499,28 @@ public sealed class MainForm : Form
             return;
         }
 
-        if (_index >= _pages.Count - 1)
+        if (_index >= _activePages.Count - 1)
         {
             Close();
             return;
         }
 
-        // 1 ページ目のショートカット等、遷移先の上書きがあればそこへ飛ぶ。
-        var target = _index + 1;
-        if (page.NextPageType is { } nextType)
-        {
-            var jump = _pages.FindIndex(candidate => nextType.IsInstanceOfType(candidate));
-            if (jump >= 0)
-            {
-                target = jump;
-            }
-        }
-
         if (page is DisclaimerPage { ExpressOnly: true })
         {
-            // 導入済み（exFAT 有効化済み）として記録し、「10 Express」で
-            // 有効化済み確認チェックを出さない。
             PlacementSession.SetExFatChoice(ExFatChoice.SkipOrAlreadyActivated);
         }
 
-        _history.Add(_index);
-        ShowPage(target);
+        ShowPage(_index + 1);
     }
 
     private void GoBack()
     {
-        if (_history.Count > 0)
+        if (CurrentPage is { IsBusy: true })
         {
-            var previous = _history[^1];
-            _history.RemoveAt(_history.Count - 1);
-            ShowPage(previous);
+            return;
         }
-        else if (_index > 0)
+
+        if (_index > 0)
         {
             ShowPage(_index - 1);
         }
@@ -481,14 +537,19 @@ public sealed class MainForm : Form
         _scaleLabel.Text = L.T("ui.scale.label");
         _scaleCombo.AccessibleName = _scaleLabel.Text;
         SyncScaleCombo();
+
+        _langLabel.Text = L.T("ui.lang.label");
+        _langCombo.AccessibleName = _langLabel.Text;
+        SyncLangCombo();
+
         _next.Text = L.T(page.NextKey);
         _next.Enabled = page.CanAdvance;
-        _back.Enabled = _history.Count > 0 || _index > 0;
+        _back.Enabled = _index > 0 && !page.IsBusy;
         _hint.Text = HintFor(page);
-        _chips.SetCurrent(_index);
+        _chips.Interactive = !page.IsBusy;
+        _chips.SetCurrent(_index, _maxReachedIndex);
     }
 
-    /// <summary>プルダウンの表示を現在の倍率に合わせる（Ctrl++ 等での変更も反映）。</summary>
     private void SyncScaleCombo()
     {
         var index = 0;
@@ -517,37 +578,67 @@ public sealed class MainForm : Form
         }
     }
 
-    /// <summary>
-    /// フッタの常時ヒント。全画面で「今なにをするか / 次へを押すとどうなるか」を示す。
-    /// 進めない画面では進めない理由、進める画面では「次へ」の案内を出す。
-    /// </summary>
-    private string HintFor(WizardPage page) => _index switch
+    private void SyncLangCombo()
     {
-        0 => L.T(page is DisclaimerPage { ExpressOnly: true }
-            ? "s1.hint.express"
-            : page.CanAdvance ? "s1.hint.ready" : "s1.hint"),
-        1 => L.T("s2.hint"),
-        2 => L.T(page.CanAdvance ? "s3.hint.ready" : "s3.hint.wait"),
-        3 => L.T("s4.hint"),
-        4 => L.T(page is SdPreparationPage sd ? sd.AdvanceHintKey : "s5.hint.wait"),
-        5 => L.T(page is ExFatFilesPage exfatFiles ? exfatFiles.AdvanceHintKey : "exfatfiles.hint.wait"),
-        6 => L.T(page.CanAdvance ? "s6.hint.ready" : "s6.hint.wait"),
-        7 => L.T("s7.hint"),
-        8 => L.T(page.CanAdvance
-            ? "exfat.hint.ready"
-            : PlacementSession.IsSdRoute ? "exfat.hint.wait.sd" : "exfat.hint.wait.ftp"),
-        9 => L.T("express.hint"),
-        10 => L.T("s9.hint"),
-        _ => L.F("hint.step", _index + 1, _pages.Count),
-    };
+        var index = Array.IndexOf(Languages, L.Current);
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        if (_langCombo.SelectedIndex == index)
+        {
+            return;
+        }
+
+        _syncingLangCombo = true;
+        try
+        {
+            _langCombo.SelectedIndex = index;
+        }
+        finally
+        {
+            _syncingLangCombo = false;
+        }
+    }
+
+    /// <summary>
+    /// フッタの常時ヒント。動的ステップ構成に合わせて、進める場合は実際の次のステップ名を表示する。
+    /// </summary>
+    private string HintFor(WizardPage page)
+    {
+        if (_index == _activePages.Count - 1)
+        {
+            return L.T("s9.hint");
+        }
+
+        if (!page.CanAdvance)
+        {
+            if (!string.IsNullOrWhiteSpace(page.AdvanceBlockerHint))
+            {
+                return page.AdvanceBlockerHint!;
+            }
+
+            return page.StepId switch
+            {
+                WizardStepId.Disclaimer => L.T("s1.hint"),
+                WizardStepId.Firmware => L.T("s3.hint.wait"),
+                WizardStepId.SdPreparation => L.T("s5.hint.wait"),
+                WizardStepId.ExFatFiles => L.T("exfatfiles.hint.wait"),
+                WizardStepId.Autoloader => L.T("s6.hint.wait"),
+                WizardStepId.ExFat => L.T(PlacementSession.IsSdRoute ? "exfat.hint.wait.sd" : "exfat.hint.wait.ftp"),
+                _ => L.F("hint.step", _index + 1, _activePages.Count),
+            };
+        }
+
+        var nextChip = L.T(_activePages[_index + 1].ChipKey);
+        return L.F("hint.nextStep", nextChip);
+    }
 
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
 
-        // ユーザーの手動リサイズを論理サイズとして覚える（どの倍率でも）。
-        // 最大化・全画面・倍率変更に伴うプログラム的なリサイズでは
-        // 更新しない（膨らんだ実寸やクランプ後の実寸を覚えないため）。
         if (WindowState != FormWindowState.Normal)
         {
             _restoreResizePending = true;
@@ -583,16 +674,28 @@ public sealed class MainForm : Form
         var width = ClientSize.Width;
         var height = ClientSize.Height;
 
-        var languageWidth = Math.Min(
-            Theme.S(504), Math.Max(Theme.S(300), width - UiLayout.Margin * 2 - Theme.S(320)));
-        _brand.Bounds = new Rectangle(
-            UiLayout.Margin, Theme.S(15),
-            Math.Max(Theme.S(160), width - UiLayout.Margin * 2 - languageWidth - Theme.S(12)),
-            Theme.S(26));
-        _subtitle.Bounds = new Rectangle(
-            UiLayout.Margin, Theme.S(41), _brand.Width, Theme.S(18));
-        _languageSwitch.Bounds = new Rectangle(
-            width - UiLayout.Margin - languageWidth, Theme.S(17), languageWidth, Theme.S(30));
+        // ヘッダ右側: [表示倍率][100% ▾]  [言語][日本語 ▾]
+        var langComboWidth = Theme.S(124);
+        var langLabelWidth = Theme.S(72);
+        var scaleComboWidth = Theme.S(82);
+        var scaleLabelWidth = Theme.S(96);
+        var controlsRight = width - UiLayout.Margin;
+
+        _langCombo.Bounds = new Rectangle(
+            controlsRight - langComboWidth, Theme.S(17), langComboWidth, Theme.S(30));
+        _langLabel.Bounds = new Rectangle(
+            _langCombo.Left - Theme.S(4) - langLabelWidth, Theme.S(17), langLabelWidth, Theme.S(30));
+        _langLabel.TextAlign = ContentAlignment.MiddleRight;
+
+        _scaleCombo.Bounds = new Rectangle(
+            _langLabel.Left - Theme.S(12) - scaleComboWidth, Theme.S(17), scaleComboWidth, Theme.S(30));
+        _scaleLabel.Bounds = new Rectangle(
+            _scaleCombo.Left - Theme.S(4) - scaleLabelWidth, Theme.S(17), scaleLabelWidth, Theme.S(30));
+        _scaleLabel.TextAlign = ContentAlignment.MiddleRight;
+
+        var brandWidth = Math.Max(Theme.S(180), _scaleLabel.Left - UiLayout.Margin - Theme.S(12));
+        _brand.Bounds = new Rectangle(UiLayout.Margin, Theme.S(14), brandWidth, Theme.S(26));
+        _subtitle.Bounds = new Rectangle(UiLayout.Margin, Theme.S(40), brandWidth, Theme.S(18));
 
         _chips.Bounds = new Rectangle(0, UiLayout.TopBarHeight, width, UiLayout.ChipsHeight);
 
@@ -602,7 +705,7 @@ public sealed class MainForm : Form
             width,
             Math.Max(0, height - UiLayout.ContentTop - UiLayout.FooterHeight));
 
-        // フッタは常にウィンドウ下端に固定する（本文の高さだけが伸縮する）。
+        // フッタ: 左に広いヒント、右に「戻る / 次へ」だけ
         var footerTop = height - UiLayout.FooterHeight;
         _next.Bounds = new Rectangle(
             width - UiLayout.Margin - UiLayout.NextWidth,
@@ -614,25 +717,10 @@ public sealed class MainForm : Form
             footerTop + Theme.S(22),
             UiLayout.BackWidth,
             UiLayout.ButtonHeight);
-        // 表示倍率: ラベル + プルダウン（どちらも倍率で拡大する）。
-        // 論理幅の合計は 92 + 6 + 84 = 182 で、最小ウィンドウ幅 760 でも
-        // ヒント最小幅 120 と戻る/次へボタンと重ならない。
-        _scaleCombo.Bounds = new Rectangle(
-            _back.Left - Theme.S(12) - Theme.S(84),
-            footerTop + Theme.S(25),
-            Theme.S(84),
-            Theme.S(34));
-        _scaleLabel.Bounds = new Rectangle(
-            _scaleCombo.Left - Theme.S(6) - Theme.S(92),
-            footerTop + Theme.S(25),
-            Theme.S(92),
-            Theme.S(34));
-        _scaleLabel.TextAlign = ContentAlignment.MiddleRight;
-        // ヒントは倍率プルダウンと重ならない幅で、2 行まで折り返す。
         _hint.Bounds = new Rectangle(
             UiLayout.Margin,
             footerTop + Theme.S(20),
-            Math.Max(Theme.S(120), _scaleLabel.Left - UiLayout.Margin - Theme.S(16)),
+            Math.Max(Theme.S(180), _back.Left - UiLayout.Margin - Theme.S(20)),
             Theme.S(44));
     }
 
@@ -675,12 +763,6 @@ public sealed class MainForm : Form
         base.OnFormClosing(e);
     }
 
-    /// <summary>
-    /// 最大化中の復帰サイズ（rcNormalPosition）を 論理サイズ × 倍率 の
-    /// 実寸に合わせる。WinForms の RestoreBounds は読み取り専用のため
-    /// Win32 API で書く。失敗しても最大化表示自体には影響しないので、
-    /// 静かに諦める。
-    /// </summary>
     private void SetRestoreBounds(Size size)
     {
         try

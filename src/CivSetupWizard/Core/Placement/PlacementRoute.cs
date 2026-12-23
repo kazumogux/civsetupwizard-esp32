@@ -170,6 +170,29 @@ public static class PlacementSession
     /// <summary>Civ-Autoloader-S2.nro も一緒に配置するか。</summary>
     public static bool IncludeS2 { get; private set; } = true;
 
+    /// <summary>「SD準備」で選んだ SD ドライブのルートパス（exFATファイル画面へ引き継ぐ）。</summary>
+    public static string? SelectedSdDriveRoot { get; private set; }
+
+    /// <summary>Step 1 で選んだ現在のコース設定。</summary>
+    public static WizardCourseConfig Course { get; private set; } = WizardCourseConfig.Default();
+
+    public static void SetSelectedSdDriveRoot(string? rootPath) =>
+        SelectedSdDriveRoot = string.IsNullOrWhiteSpace(rootPath) ? null : rootPath;
+
+    public static void SetCourse(WizardCourseConfig course)
+    {
+        Course = course;
+        SetRoute(course.Route);
+        if (course.Mode == WizardMode.ExpressOnly || !course.IncludeExFat)
+        {
+            SetExFatChoice(ExFatChoice.SkipOrAlreadyActivated);
+        }
+        else if (ExFatChoice == ExFatChoice.Undecided || ExFatChoice == ExFatChoice.SkipOrAlreadyActivated)
+        {
+            SetExFatChoice(ExFatChoice.Activate);
+        }
+    }
+
     public static void SetExFatChoice(ExFatChoice choice) => ExFatChoice = choice;
 
     public static void SetExFatInstallerPath(string? path) =>

@@ -5,6 +5,7 @@ using CivSetup.Core.Downloads;
 using CivSetup.Core.Esp32;
 using CivSetup.Core;
 using CivSetup.Core.Localization;
+using CivSetup.Core.Placement;
 using CivSetup.Core.Settings;
 using CivSetupWizard.Services;
 
@@ -26,6 +27,9 @@ internal sealed class FirmwarePage : WizardPage
     private Msg? _statusMessage;
     private Color _statusColor = Theme.Muted;
     private bool _logVisible;
+    private bool _showPackageAdvanced;
+    private bool _showHelp;
+    private bool _showSkip;
     private AutoloaderPackage? _package;
     private bool _packageInvalid;
     private bool _packageFromCache;
@@ -65,14 +69,44 @@ internal sealed class FirmwarePage : WizardPage
     private ProgressBar? _progressBar;
     private Label? _status;
     private TextBox? _logBox;
+    private int _writeButtonY;
 
     public override string ChipKey => "chip.flash";
+
+    public override WizardStepId StepId => WizardStepId.Firmware;
 
     public override string TitleKey => "s3.title";
 
     public override string DescriptionKey => "s3.desc";
 
     public override bool CanAdvance => WriteAttemptState.CanAdvancePage(_done, _skipped);
+
+    protected override bool HasAdvanceRequirement => true;
+
+    protected override string? GetAdvanceRequirementText()
+    {
+        if (CanAdvance)
+        {
+            return null;
+        }
+
+        var missing = MissingItems();
+        if (missing.Count == 0)
+        {
+            return L.T("req.s3.readyToFlash");
+        }
+
+        var names = missing.Select(item => item switch
+        {
+            WriteMissingItem.Port => L.T("s3.check.port"),
+            WriteMissingItem.Chip => L.T("s3.check.chip"),
+            WriteMissingItem.Package or WriteMissingItem.PackageInvalid => L.T("s3.check.package"),
+            _ => L.T("s3.check.keys"),
+        }).Distinct();
+        return L.F("req.s3.missing", string.Join(", ", names));
+    }
+
+    protected override int? GetAdvanceTargetY() => _writeButtonY;
 
     public override bool IsBusy => _busy;
 
@@ -111,21 +145,30 @@ internal sealed class FirmwarePage : WizardPage
     {
         stack.AddBody(L.T("s3.body"), 10);
 
-        // ポートの再検出 + 状態
+        // 1. ボード接続（ポート再検出・選択・チップ確認）
         var rowY = stack.Y;
         _rescan = Theme.SecondaryButton(L.T("s3.rescan"));
-        _rescan.Bounds = new Rectangle(0, rowY, 150, 34);
+        _rescan.Bounds = new Rectangle(0, rowY, 150, 32);
         _rescan.Click += OnRescanClicked;
         stack.AddAt(_rescan, _rescan.Bounds, 0);
 
-        _detectLabel = Theme.Label(DetectText(), 8.9f, FontStyle.Regular, DetectColor());
-        _detectLabel.Bounds = new Rectangle(162, rowY + 8, stack.Width - 162, 22);
-        stack.AddAt(_detectLabel, _detectLabel.Bounds, 0);
-        stack.Space(rowY + 34 + 8 - stack.Y);
+        _detect = Theme.SecondaryButton(L.T("s3.detect"));
+        _detect.Bounds = new Rectangle(158, rowY, 130, 32);
+        _detect.Enabled = _ports.Count > 0 && !_busy;
+        _detect.Click += OnDetectClicked;
+        stack.AddAt(_detect, _detect.Bounds, 0);
 
-        // COM ポート選択
+        _deviceLabel = Theme.Label(DeviceText(), 8.9f, FontStyle.Bold, DeviceColor());
+        _deviceLabel.Bounds = new Rectangle(298, rowY + 7, stack.Width - 298, 22);
+        stack.AddAt(_deviceLabel, _deviceLabel.Bounds, 0);
+        stack.Space(rowY + 36 - stack.Y);
+
+        _detectLabel = Theme.Label(DetectText(), 8.6f, FontStyle.Regular, DetectColor());
+        stack.Add(_detectLabel, Math.Max(18, StackLayout.Measure(_detectLabel.Text, stack.Width, _detectLabel.Font)), 6);
+
+        var portRowY = stack.Y;
         var portLabel = Theme.Label(L.T("s3.port.label"), 9f, FontStyle.Regular, Theme.Muted);
-        portLabel.Bounds = new Rectangle(0, stack.Y + 7, 110, 22);
+        portLabel.Bounds = new Rectangle(0, portRowY + 6, 98, 22);
         stack.AddAt(portLabel, portLabel.Bounds, 0);
 
         _portCombo = Theme.Combo();
@@ -139,58 +182,78 @@ internal sealed class FirmwarePage : WizardPage
             _portCombo.SelectedIndex = Math.Clamp(_selectedPort, 0, _ports.Count - 1);
         }
 
-        _portCombo.Bounds = new Rectangle(114, stack.Y, stack.Width - 114, 28);
+        _portCombo.Bounds = new Rectangle(102, portRowY, stack.Width - 102, 28);
         _portCombo.SelectedIndexChanged += OnPortSelected;
         stack.AddAt(_portCombo, _portCombo.Bounds, 0);
-        stack.Space(stack.Y + 36 - stack.Y);
+        stack.Space(portRowY + 36 - stack.Y);
 
-        // チップ確認 + 結果
-        var detectY = stack.Y;
-        _detect = Theme.SecondaryButton(L.T("s3.detect"));
-        _detect.Bounds = new Rectangle(0, detectY, 150, 34);
-        _detect.Enabled = _ports.Count > 0 && !_busy;
-        _detect.Click += OnDetectClicked;
-        stack.AddAt(_detect, _detect.Bounds, 0);
+        // 2. 公式パッケージ（準備済みなら 1 行サマリー。手動選択・キャッシュ設定は折りたたみ）
+        var pkgReady = _package is not null && !_packageInvalid;
+        if (pkgReady && !_downloading)
+        {
+            var readyText = _packageFromCache
+                ? L.F("s3.pkg.ready", PinnedAssets.Esp32Package.FileName, PinnedAssets.Esp32Package.SizeText)
+                : L.Format(_packageMessage ?? Msg.Of("s3.pkg.none"));
+            _packageLabel = Theme.Label(readyText, 9.2f, FontStyle.Bold, Theme.Accent);
+            stack.Add(_packageLabel, Math.Max(20, StackLayout.Measure(_packageLabel.Text, stack.Width, _packageLabel.Font)), 4);
+        }
+        else
+        {
+            var packageY = stack.Y;
+            var packageCaption = Theme.Label(L.T("s3.pkg.label"), 9.2f);
+            packageCaption.Bounds = new Rectangle(0, packageY + 7, 122, 22);
+            stack.AddAt(packageCaption, packageCaption.Bounds, 0);
+            _packageAutoButton = Theme.SecondaryButton(L.T(_packageFromCache ? "s3.pkg.redownload" : "s3.pkg.auto"));
+            _packageAutoButton.Bounds = new Rectangle(126, packageY, 200, 32);
+            _packageAutoButton.Enabled = !_busy;
+            _packageAutoButton.Click += OnPackageAutoClicked;
+            stack.AddAt(_packageAutoButton, _packageAutoButton.Bounds, 0);
+            _cancelButton = Theme.SecondaryButton(L.T("s3.cancel"));
+            _cancelButton.Bounds = new Rectangle(334, packageY, 94, 32);
+            _cancelButton.Enabled = _downloading;
+            _cancelButton.Visible = _downloading;
+            _cancelButton.Click += (_, _) => _cts?.Cancel();
+            stack.AddAt(_cancelButton, _cancelButton.Bounds, 0);
+            stack.Space(packageY + 38 - stack.Y);
 
-        _deviceLabel = Theme.Label(DeviceText(), 8.9f, FontStyle.Regular, DeviceColor());
-        _deviceLabel.Bounds = new Rectangle(162, detectY + 8, stack.Width - 162, 22);
-        stack.AddAt(_deviceLabel, _deviceLabel.Bounds, 0);
-        stack.Space(detectY + 34 + 8 - stack.Y);
+            _packageLabel = Theme.Label(
+                _packageMessage is { } pm ? L.Format(pm) : L.T("s3.pkg.none"),
+                8.8f, FontStyle.Regular, _packageMessage is null ? Theme.Muted : _packageColor);
+            stack.Add(_packageLabel, Math.Max(20, StackLayout.Measure(_packageLabel.Text, stack.Width, _packageLabel.Font)), 4);
+        }
 
-        stack.AddSmall(L.T("s3.tips"), 10);
+        stack.AddToggleLink(
+            L.T(_showPackageAdvanced ? "s3.pkg.advanced.hide" : "s3.pkg.advanced.show"),
+            () =>
+            {
+                _showPackageAdvanced = !_showPackageAdvanced;
+                BeginInvoke(new Action(ApplyLanguage));
+            },
+            gapAfter: _showPackageAdvanced ? 4 : 10);
 
-        // 公式パッケージ選択
-        var packageY = stack.Y;
-        var packageCaption = Theme.Label(L.T("s3.pkg.label"), 9.2f);
-        packageCaption.Bounds = new Rectangle(0, packageY + 7, 122, 22);
-        stack.AddAt(packageCaption, packageCaption.Bounds, 0);
-        _packageButton = Theme.SecondaryButton(L.T("s3.pkg.pick"));
-        _packageButton.Bounds = new Rectangle(126, packageY, 220, 32);
-        _packageButton.Enabled = !_busy;
-        _packageButton.Click += OnPackageClicked;
-        stack.AddAt(_packageButton, _packageButton.Bounds, 0);
-        _packageAutoButton = Theme.SecondaryButton(L.T(_packageFromCache ? "s3.pkg.redownload" : "s3.pkg.auto"));
-        _packageAutoButton.Bounds = new Rectangle(354, packageY, 200, 32);
-        _packageAutoButton.Enabled = !_busy;
-        _packageAutoButton.Click += OnPackageAutoClicked;
-        stack.AddAt(_packageAutoButton, _packageAutoButton.Bounds, 0);
-        _cancelButton = Theme.SecondaryButton(L.T("s3.cancel"));
-        _cancelButton.Bounds = new Rectangle(562, packageY, 94, 32);
-        _cancelButton.Enabled = _downloading;
-        _cancelButton.Visible = _downloading;
-        _cancelButton.Click += (_, _) => _cts?.Cancel();
-        stack.AddAt(_cancelButton, _cancelButton.Bounds, 0);
-        stack.Space(packageY + 38 - stack.Y);
-        _packageLabel = Theme.Label(
-            _packageMessage is { } pm ? L.Format(pm) : L.T("s3.pkg.none"),
-            8.9f, FontStyle.Regular, _packageMessage is null ? Theme.Muted : _packageColor);
-        stack.Add(_packageLabel, Math.Max(20, StackLayout.Measure(_packageLabel.Text, stack.Width, _packageLabel.Font)), 4);
-        var cacheLink = Theme.Link(L.T("dl.cache.openFolder"));
-        cacheLink.Bounds = new Rectangle(0, stack.Y, 320, 22);
-        cacheLink.LinkClicked += (_, _) => new PinnedDownloader().OpenCacheFolder();
-        stack.AddAt(cacheLink, cacheLink.Bounds, 8);
+        if (_showPackageAdvanced)
+        {
+            var advY = stack.Y;
+            _packageButton = Theme.SecondaryButton(L.T("s3.pkg.pick"));
+            _packageButton.Bounds = new Rectangle(14, advY, 210, 30);
+            _packageButton.Enabled = !_busy;
+            _packageButton.Click += OnPackageClicked;
+            stack.AddAt(_packageButton, _packageButton.Bounds, 0);
 
-        // prod.keys 選択（値は表示しない）
+            var redownload = Theme.SecondaryButton(L.T(_packageFromCache ? "s3.pkg.redownload" : "s3.pkg.auto"));
+            redownload.Bounds = new Rectangle(232, advY, 190, 30);
+            redownload.Enabled = !_busy;
+            redownload.Click += OnPackageAutoClicked;
+            stack.AddAt(redownload, redownload.Bounds, 0);
+
+            var cacheLink = Theme.Link(L.T("dl.cache.openFolder"));
+            cacheLink.Bounds = new Rectangle(432, advY + 6, stack.Width - 432, 22);
+            cacheLink.LinkClicked += (_, _) => new PinnedDownloader().OpenCacheFolder();
+            stack.AddAt(cacheLink, cacheLink.Bounds, 0);
+            stack.Space(advY + 38 - stack.Y);
+        }
+
+        // 3. prod.keys 選択（値は表示しない）
         var keysY = stack.Y;
         var keysCaption = Theme.Label(L.T("s3.keys.label"), 9.2f);
         keysCaption.Bounds = new Rectangle(0, keysY + 7, 122, 22);
@@ -206,9 +269,9 @@ internal sealed class FirmwarePage : WizardPage
             8.9f, FontStyle.Regular, _keysMessage is null ? Theme.Muted : _keysColor);
         stack.Add(_keysLabel, Math.Max(20, StackLayout.Measure(_keysLabel.Text, stack.Width, _keysLabel.Font)), 10);
 
-        // 実行（不足が分かるチェックリスト + 常時押せる開始ボタン。
-        // 不足時は押下時に列挙して警告する）
-        _checklist = Theme.Label(ChecklistText(), 9f, FontStyle.Regular, ChecklistColor());
+        // 4. 実行（準備完了なら 1 行、不足時のみチェックリストを展開）
+        _writeButtonY = stack.Y;
+        _checklist = Theme.Label(ChecklistText(), 9f, MissingItems().Count == 0 ? FontStyle.Bold : FontStyle.Regular, ChecklistColor());
         stack.Add(_checklist, Math.Max(20, StackLayout.Measure(_checklist.Text, stack.Width, _checklist.Font)), 8);
 
         _write = Theme.PrimaryButton(L.T(_busy ? "s3.writing" : "s3.write"));
@@ -222,42 +285,72 @@ internal sealed class FirmwarePage : WizardPage
         stack.Add(_progressBar, 16, 6);
 
         _status = Theme.Label(StatusText(), 9f, FontStyle.Regular, _statusMessage is null ? Theme.Muted : _statusColor);
-        stack.Add(_status, 22, 8);
+        stack.Add(_status, Math.Max(22, StackLayout.Measure(_status.Text, stack.Width, _status.Font)), 10);
 
-        // 書き込み済みボード向けスキップ（未書き込みでは導入できない注意付き）
-        var skip = Theme.CheckBox(L.T("s3.skip"));
-        skip.Checked = _skipped;
-        skip.Enabled = !_busy;
-        skip.CheckedChanged += (_, _) =>
-        {
-            _skipped = skip.Checked;
-            RaiseStateChanged();
-        };
-        stack.Add(skip, 26, 2);
-        stack.AddSmall(L.T("s3.skip.note"), 12);
+        stack.AddSeparator(8);
 
-        // 実機の操作説明
-        stack.AddSection(L.T("s3.boot.title"), 4);
-        stack.AddSmall(L.T("s3.boot.body"), 10);
-        stack.AddSection(L.T("s3.driver.title"), 4);
-        stack.AddSmall(L.T("s3.driver.body"), 10);
-        stack.AddSection(L.T("s3.notes.title"), 4);
-        stack.AddSmall(L.T("s3.notes.body"), 10);
-
-        // ログ（折りたたみ）
-        var link = Theme.Link(L.T(_logVisible ? "log.hide" : "log.show"));
-        link.Bounds = new Rectangle(0, stack.Y, 220, 22);
-        link.LinkClicked += (_, _) =>
-        {
-            _logVisible = !_logVisible;
-            if (_logVisible)
+        // 折りたたみ 1: 書き込み済みボード向けスキップ
+        stack.AddToggleLink(
+            L.T(_showSkip || _skipped ? "s3.skip.hide" : "s3.skip.show"),
+            () =>
             {
-                RequestScrollToBottom();
-            }
+                _showSkip = !_showSkip;
+                BeginInvoke(new Action(ApplyLanguage));
+            },
+            gapAfter: 4);
+        if (_showSkip || _skipped)
+        {
+            var skip = Theme.CheckBox(L.T("s3.skip"));
+            skip.Checked = _skipped;
+            skip.Enabled = !_busy;
+            skip.CheckedChanged += (_, _) =>
+            {
+                _skipped = skip.Checked;
+                RaiseStateChanged();
+            };
+            stack.AddAt(skip, new Rectangle(14, stack.Y, stack.Width - 14, 26), 2);
+            stack.AddSmall(L.T("s3.skip.note"), 8, indent: 14);
+        }
 
-            BeginInvoke(new Action(ApplyLanguage));
-        };
-        stack.AddAt(link, link.Bounds, 8);
+        // 折りたたみ 2: 実機の操作ヘルプ（BOOT+RST / ドライバ / N-Hole）
+        stack.AddToggleLink(
+            L.T(_showHelp ? "s3.help.hide" : "s3.help.show"),
+            () =>
+            {
+                _showHelp = !_showHelp;
+                if (_showHelp)
+                {
+                    RequestScrollToBottom();
+                }
+
+                BeginInvoke(new Action(ApplyLanguage));
+            },
+            gapAfter: _showHelp ? 6 : 4);
+        if (_showHelp)
+        {
+            stack.AddSmall(L.T("s3.tips"), 8, indent: 14);
+            stack.AddSection(L.T("s3.boot.title"), 4, indent: 14);
+            stack.AddSmall(L.T("s3.boot.body"), 8, indent: 14);
+            stack.AddSection(L.T("s3.driver.title"), 4, indent: 14);
+            stack.AddSmall(L.T("s3.driver.body"), 8, indent: 14);
+            stack.AddSection(L.T("s3.notes.title"), 4, indent: 14);
+            stack.AddSmall(L.T("s3.notes.body"), 8, indent: 14);
+        }
+
+        // 折りたたみ 3: ログ
+        stack.AddToggleLink(
+            L.T(_logVisible ? "log.hide" : "log.show"),
+            () =>
+            {
+                _logVisible = !_logVisible;
+                if (_logVisible)
+                {
+                    RequestScrollToBottom();
+                }
+
+                BeginInvoke(new Action(ApplyLanguage));
+            },
+            gapAfter: 6);
 
         if (_logVisible)
         {
@@ -722,6 +815,11 @@ internal sealed class FirmwarePage : WizardPage
     private string ChecklistText()
     {
         var missing = MissingItems();
+        if (missing.Count == 0)
+        {
+            return L.T("s3.check.allOk");
+        }
+
         string Mark(bool ok) => ok ? "✓" : "✗";
         var lines = new[]
         {
@@ -732,8 +830,7 @@ internal sealed class FirmwarePage : WizardPage
             $"{Mark(_package is not null)} {L.T("s3.check.package")}",
             $"{Mark(_keys is { Ok: true })} {L.T("s3.check.keys")}",
         };
-        return string.Join(Environment.NewLine, lines) +
-            (missing.Count == 0 ? Environment.NewLine + L.T("s3.check.ready") : string.Empty);
+        return string.Join(Environment.NewLine, lines);
     }
 
     private Color ChecklistColor() => MissingItems().Count == 0 ? Theme.Accent : Theme.Muted;
@@ -764,6 +861,8 @@ internal sealed class FirmwarePage : WizardPage
             _checklist.ForeColor = ChecklistColor();
             _checklist.Height = Math.Max(Theme.S(20), StackLayout.Measure(_checklist.Text, _checklist.Width, _checklist.Font));
         }
+
+        RefreshRequirementBanner();
     }
 
     private string SelectedPortName =>

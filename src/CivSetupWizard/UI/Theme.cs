@@ -63,6 +63,9 @@ internal static class Theme
     public static readonly Color AccentSoft = Color.FromArgb(0xE6, 0xF2, 0xF0);
     public static readonly Color Danger = Color.FromArgb(0xB4, 0x34, 0x2A);
     public static readonly Color DangerSoft = Color.FromArgb(0xFB, 0xED, 0xEA);
+    public static readonly Color WarnBorder = Color.FromArgb(0xC9, 0x6A, 0x1B);
+    public static readonly Color WarnSoft = Color.FromArgb(0xFD, 0xF3, 0xE7);
+    public static readonly Color WarnText = Color.FromArgb(0x8A, 0x42, 0x09);
     public static readonly Color Border = Color.FromArgb(0xE4, 0xDE, 0xD2);
     public static readonly Color Subtle = Color.FromArgb(0xF1, 0xED, 0xE4);
 
@@ -151,6 +154,7 @@ internal static class Theme
             ForeColor = color ?? Ink,
             BackColor = Color.Transparent,
             UseCompatibleTextRendering = false,
+            UseMnemonic = false,
         };
 
     public static Button PrimaryButton(string text) => new()

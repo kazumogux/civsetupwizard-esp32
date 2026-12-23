@@ -45,8 +45,11 @@ internal sealed class ExFatPage : WizardPage
     private CheckBox? _skipBox;
     private readonly ExFatCompanionPicker _companions = new();
     private PlacementRoute _builtRoute = PlacementSession.Route;
+    private int _actionTargetY;
 
     public override string ChipKey => "chip.exfat";
+
+    public override WizardStepId StepId => WizardStepId.ExFat;
 
     public override string TitleKey => "exfat.title";
 
@@ -55,6 +58,14 @@ internal sealed class ExFatPage : WizardPage
     public override bool CanAdvance => PlacementSession.IsSdRoute
         ? PlacementRoutes.CanAdvanceExFatSdRoute(PlacementSession.ExFatInstallerPlaced, _skipped)
         : ExFatPlan.CanAdvance(_state, _skipped);
+
+    protected override bool HasAdvanceRequirement => true;
+
+    protected override string? GetAdvanceRequirementText() => CanAdvance
+        ? null
+        : L.T(PlacementSession.IsSdRoute ? "req.exfat.sd" : "req.exfat.ftp");
+
+    protected override int? GetAdvanceTargetY() => _actionTargetY;
 
     public override bool IsBusy => _busy;
 
@@ -132,6 +143,7 @@ internal sealed class ExFatPage : WizardPage
             stack.AddNotice(ExFatInstallerSource.SdLayout, 12);
             if (!PlacementSession.ExFatInstallerPlaced || missingCompanions.Length > 0)
             {
+                _actionTargetY = stack.Y;
                 // 配置し直しは「6 exFATファイル」ページへ戻るのが確実。
                 var backToFiles = Theme.SecondaryButton(L.T("exfat.route.sd.backToFiles"));
                 backToFiles.Width = 360;
@@ -140,6 +152,10 @@ internal sealed class ExFatPage : WizardPage
             }
 
             AddConsoleSteps(stack);
+            if (PlacementSession.ExFatInstallerPlaced && missingCompanions.Length == 0)
+            {
+                _actionTargetY = stack.Y;
+            }
             _skipBox = Theme.CheckBox(L.T("exfat.skip"));
             _skipBox.Checked = _skipped;
             _skipBox.CheckedChanged += (_, _) =>
@@ -256,15 +272,19 @@ internal sealed class ExFatPage : WizardPage
         });
 
         // --- 同意と送信 ---
-        _agreeBox = Theme.CheckBox(L.T("exfat.agree"));
-        _agreeBox.Checked = _agreed;
-        _agreeBox.CheckedChanged += (_, _) =>
-        {
-            _agreed = _agreeBox?.Checked == true;
-            SyncControls();
-            RaiseStateChanged();
-        };
-        stack.Add(_agreeBox, 24, 12);
+        _actionTargetY = stack.Y;
+        stack.AddRequiredCheck(
+            L.T("exfat.agree"),
+            isChecked: _agreed,
+            enabled: !_busy,
+            onChanged: isChecked =>
+            {
+                _agreed = isChecked;
+                SyncControls();
+                RaiseStateChanged();
+            },
+            out _agreeBox,
+            gapAfter: 12);
 
         _sendButton = Theme.PrimaryButton(L.T(_busy ? "exfat.sending" : "exfat.send"));
         _sendButton.Width = 232;

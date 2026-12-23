@@ -1,4 +1,5 @@
 using CivSetup.Core.Localization;
+using CivSetup.Core.Placement;
 
 namespace CivSetupWizard.UI.Pages;
 
@@ -6,6 +7,8 @@ namespace CivSetupWizard.UI.Pages;
 internal sealed class FinishPage : WizardPage
 {
     public override string ChipKey => "chip.done";
+
+    public override WizardStepId StepId => WizardStepId.Finish;
 
     public override string TitleKey => "s7.title";
 
