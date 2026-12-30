@@ -36,6 +36,7 @@ public static class LayoutCatalog
     public static readonly IReadOnlyDictionary<string, AutoloaderLayout> BuiltIn =
         new Dictionary<string, AutoloaderLayout>(StringComparer.OrdinalIgnoreCase)
         {
+            ["1.7.8-beta"] = new(0x390000, StandardImages),
             ["1.7.7-beta"] = new(0x390000, StandardImages),
             ["1.7.6-beta"] = new(0x390000, StandardImages),
             ["1.7.5-beta"] = new(0x390000, StandardImages),
