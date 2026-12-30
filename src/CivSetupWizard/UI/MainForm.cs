@@ -76,21 +76,6 @@ public sealed class MainForm : Form
         var savedRoute = _settings.LoadPlacementRoute() ?? PlacementRoutes.Default;
         PlacementSession.SetCourse(WizardCourseConfig.Default(savedRoute));
 
-        var savedTags = _settings.LoadVersionTags();
-        PlacementSession.SavedVersionTags = savedTags;
-        var knownAutoloader = VersionSets.KnownAutoloader
-            .FirstOrDefault(r => r.Version == savedTags.Autoloader);
-        var knownKaihen = VersionSets.KnownKaihen
-            .FirstOrDefault(r => r.Version == savedTags.Kaihen);
-        if (knownAutoloader is not null || knownKaihen is not null)
-        {
-            var current = PlacementSession.CurrentSelection;
-            PlacementSession.SetSelection(new VersionSelection(
-                knownAutoloader?.Esp32Package ?? current.Esp32Package,
-                knownAutoloader?.AutoloaderS2 ?? current.AutoloaderS2,
-                knownKaihen?.Asset ?? current.Kaihen));
-        }
-
         var record = _settings.LoadPlacementRecord();
         if (record.InstallerPlaced || record.Companions.Count > 0 || record.Files.Count > 0)
         {

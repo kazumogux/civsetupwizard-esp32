@@ -129,6 +129,15 @@ internal sealed class DisclaimerPage : WizardPage
         stack.AddSmall(L.T("course.set.note"), 4);
         AddVersionPickers(stack);
 
+        // 前回完了まで導入したときの組み合わせ（記録がある時だけ表示）。
+        var lastInstalled = _settings.LoadLastInstalled();
+        if (lastInstalled.Autoloader is not null && lastInstalled.Kaihen is not null)
+        {
+            stack.AddSmall(
+                string.Format(L.T("course.set.lastInstalled"),
+                    lastInstalled.Autoloader, lastInstalled.Kaihen), 4);
+        }
+
         stack.AddSeparator(6);
 
         // コース選択（同意チェック後に有効化）
@@ -397,9 +406,10 @@ internal sealed class DisclaimerPage : WizardPage
             return;
         }
 
+        // 選択はこの実行の中だけ有効。保存はしない（次回起動時は
+        // その時点の最新が自動で選ばれる）。
         PlacementSession.SetSelection(
             new VersionSelection(autoloader.Esp32Package, autoloader.AutoloaderS2, kaihen.Asset));
-        _settings.TrySaveVersionTags(autoloaderVersion, kaihenVersion, out _);
         RaiseStateChanged();
     }
 
@@ -427,19 +437,13 @@ internal sealed class DisclaimerPage : WizardPage
             _kaihenReleases = catalog.Kaihen;
             PlacementSession.Layouts = catalog.Layouts;
 
-            // 解決の優先順位: 利用者が選んで保存したタグ → 定義ファイルの
-            // 既定（"default" 節）→ 現在の選択（内蔵の既定）。
-            // 定義ファイルの既定は設定へ保存しない（ファイル側の変更に追従する）。
-            var tags = PlacementSession.SavedVersionTags;
-            var selection = PlacementSession.CurrentSelection;
-            var autoloader = _autoloaderReleases.FirstOrDefault(r => r.Version == tags.Autoloader)
-                ?? _autoloaderReleases.FirstOrDefault(r => r.Version == catalog.RemoteDefaultTags.Autoloader)
-                ?? _autoloaderReleases.FirstOrDefault(r => r.Version == selection.Esp32Package.Version);
-            var kaihen = _kaihenReleases.FirstOrDefault(r => r.Version == tags.Kaihen)
-                ?? _kaihenReleases.FirstOrDefault(r => r.Version == catalog.RemoteDefaultTags.Kaihen)
-                ?? _kaihenReleases.FirstOrDefault(r => r.Version == selection.Kaihen.Version);
-            if (autoloader is not null && kaihen is not null)
+            // 問答無用で最新: 取得した一覧の先頭（最新）を常に選ぶ。
+            // 保存済みの選択では復元しない。利用者がこの実行で選び直せば
+            // その組み合わせが使われる（保存はされない）。
+            if (_autoloaderReleases.Count > 0 && _kaihenReleases.Count > 0)
             {
+                var autoloader = _autoloaderReleases[0];
+                var kaihen = _kaihenReleases[0];
                 PlacementSession.SetSelection(new VersionSelection(
                     autoloader.Esp32Package, autoloader.AutoloaderS2, kaihen.Asset));
             }

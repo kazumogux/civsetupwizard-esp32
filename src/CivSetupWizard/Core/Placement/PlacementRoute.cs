@@ -183,12 +183,6 @@ public static class PlacementSession
     public static void SetSelection(VersionSelection selection) => CurrentSelection = selection;
 
     /// <summary>
-    /// 設定に保存されていたバージョン指定（タグ）。内蔵の既知ピンに
-    /// 無いバージョンは、リリース一覧の取得後に Step 1 が解決する。
-    /// </summary>
-    public static (string? Autoloader, string? Kaihen) SavedVersionTags { get; set; }
-
-    /// <summary>
     /// 書き込み配置の定義（バージョン → 配置）。内蔵分で初期化され、
     /// 定義ファイルの取得後に Step 1 が差し替える。
     /// </summary>

@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語 | [Español](README.es.md) | [中文](README.zh.md) | [Português](README.pt.md) | [한국어](README.ko.md)
 
-**バージョン v1.1.0**
+**バージョン v1.1.1**
 
 CivSetupWizard - ESP32 は、Switch 2（FW 23.0.1）で Civ VII を使って kaiHEN を導入するための Windows 用セットアップウィザードです。ESP32-S3 ボードと microSD カードが必要です。PCだけで完結するツールではありません。
 
@@ -100,8 +100,8 @@ ESP32-S3 N16R8 への Civ-Autoloader 書き込み（COM ポート経由）から
 
 | 種類 | ファイル | サイズ | 必要なもの |
 | --- | --- | --- | --- |
-| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-v1.1.0-win-x64.zip` | 約 0.6 MB | .NET 8 Desktop Runtime |
-| 自己完結版（self-contained） | `CivSetupWizard-ESP32-v1.1.0-win-x64-self-contained.zip` | 約 63 MB | なし（ランタイム同梱） |
+| 軽量版（framework-dependent） | `CivSetupWizard-ESP32-v1.1.1-win-x64.zip` | 約 0.6 MB | .NET 8 Desktop Runtime |
+| 自己完結版（self-contained） | `CivSetupWizard-ESP32-v1.1.1-win-x64-self-contained.zip` | 約 63 MB | なし（ランタイム同梱） |
 
 どちらの zip にも `third_party/Civ-Autoloader/`（ライセンスと第三者表記）が入ります。
 ファームウェアと kaiHEN は入っていません。「書き込み」/「SD準備」で固定バージョンを自動ダウンロードするか、手動で用意してください。

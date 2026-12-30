@@ -111,6 +111,21 @@ public static class VersionSets
     /// </summary>
     public static readonly IReadOnlyList<AutoloaderRelease> KnownAutoloader =
     [
+        new("1.7.8-beta",
+            new PinnedAsset(
+                "esp32-package-1.7.8-beta",
+                "Civ-Autoloader-esp32-1.7.8-beta.zip",
+                "1.7.8-beta",
+                "https://github.com/SeanHeuc/Civ-Autoloader/releases/download/v1.7.8-beta/Civ-Autoloader-esp32-1.7.8-beta.zip",
+                1_814_716,
+                "3d635db77abbd4981688500a7c877b746dcf1ce908c744cb29ee3b91adc1e443"),
+            new PinnedAsset(
+                "autoloader-s2-1.7.8-beta",
+                "Civ-Autoloader-S2.nro",
+                "1.7.8-beta",
+                "https://github.com/SeanHeuc/Civ-Autoloader/releases/download/v1.7.8-beta/Civ-Autoloader-S2.nro",
+                3_166_988,
+                "fa73ffe76b7bb349f2a5a0fa13a50a21a2eb24fbc0a1b1e3435b9f83f6ebbc44")),
         new("1.7.7-beta",
             new PinnedAsset(
                 "esp32-package-1.7.7-beta",
@@ -165,9 +180,12 @@ public sealed record VersionSelection(
     PinnedAsset AutoloaderS2,
     PinnedAsset Kaihen)
 {
-    /// <summary>既定の選択（内蔵の推奨セットと同じ組み合わせ）。</summary>
+    /// <summary>
+    /// 既定の選択（内蔵の既知一覧の先頭 = 最新）。オンラインでは
+    /// 取得した一覧の先頭が常に選ばれる（問答無用で最新）。
+    /// </summary>
     public static VersionSelection Default => new(
-        VersionSets.Recommended.Esp32Package,
-        VersionSets.Recommended.AutoloaderS2,
-        VersionSets.Recommended.Kaihen);
+        VersionSets.KnownAutoloader[0].Esp32Package,
+        VersionSets.KnownAutoloader[0].AutoloaderS2,
+        VersionSets.KnownKaihen[0].Asset);
 }

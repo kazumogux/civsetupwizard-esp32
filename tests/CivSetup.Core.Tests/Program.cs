@@ -258,7 +258,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v1.1.0", AppVersion.Display, "version display");
+            Equal("v1.1.1", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -2115,25 +2115,26 @@ internal static class Program
             Null(VersionSets.Find(null), "find null");
         });
 
-        Test("バージョン選択はセッションと設定に残る", () =>
+        Test("バージョン選択はセッション限り、前回導入分だけが設定に残る", () =>
         {
-            True(ReferenceEquals(PinnedAssets.Esp32Package, PlacementSession.CurrentSelection.Esp32Package), "default selection");
+            // 既定の選択は内蔵の最新（既知一覧の先頭）。
+            True(ReferenceEquals(
+                VersionSets.KnownAutoloader[0].Esp32Package,
+                PlacementSession.CurrentSelection.Esp32Package), "default selection is newest autoloader");
+            True(ReferenceEquals(
+                VersionSets.KnownKaihen[0].Asset,
+                PlacementSession.CurrentSelection.Kaihen), "default selection is newest kaihen");
             var legacy = new VersionSelection(
                 VersionSets.Legacy.Esp32Package, VersionSets.Legacy.AutoloaderS2, VersionSets.Legacy.Kaihen);
             PlacementSession.SetSelection(legacy);
             True(ReferenceEquals(legacy, PlacementSession.CurrentSelection), "session selection");
             PlacementSession.SetSelection(VersionSelection.Default);
 
-            var tags = SettingsStore.ParseVersionTags(
-                "{ \"autoloaderVersion\": \"1.7.6-beta\", \"kaihenVersion\": \"20261208.1\" }");
-            Equal("1.7.6-beta", tags.Autoloader, "tag autoloader");
-            Equal("20261208.1", tags.Kaihen, "tag kaihen");
-
-            // 旧形式（セット ID）からはそのセットのバージョンに読み替える。
-            var migrated = SettingsStore.ParseVersionTags("{ \"versionSet\": \"legacy\" }");
-            Equal("1.6.1-beta", migrated.Autoloader, "migrated autoloader");
-            Equal("20261208.1", migrated.Kaihen, "migrated kaihen");
-            Equal((string?)null, SettingsStore.ParseVersionTags(null).Autoloader, "null json");
+            var last = SettingsStore.ParseLastInstalled(
+                "{ \"lastInstalledAutoloader\": \"1.7.7-beta\", \"lastInstalledKaihen\": \"1.0.0\" }");
+            Equal("1.7.7-beta", last.Autoloader, "last installed autoloader");
+            Equal("1.0.0", last.Kaihen, "last installed kaihen");
+            Equal((string?)null, SettingsStore.ParseLastInstalled(null).Autoloader, "null json");
         });
 
         Test("GitHub リリース一覧を API JSON から組み立てる", () =>
@@ -2231,17 +2232,6 @@ internal static class Program
             Equal(0x510000L, LayoutCatalog.BuiltIn["1.6.1-beta"].KeysOffset, "builtin 1.6.1 keys");
             Equal(5, LayoutCatalog.BuiltIn["1.7.6-beta"].Images.Count, "builtin images");
 
-            // 定義ファイルの "default" 節（既定のバージョン選択）。
-            const string withDefault = """
-                { "default": { "autoloader": "1.7.7-beta", "kaihen": "1.0.0" },
-                  "autoloader": { } }
-                """;
-            var remoteDefault = LayoutCatalog.ParseDefaultSelection(withDefault);
-            Equal("1.7.7-beta", remoteDefault.Autoloader, "remote default autoloader");
-            Equal("1.0.0", remoteDefault.Kaihen, "remote default kaihen");
-            var noDefault = LayoutCatalog.ParseDefaultSelection("{ \"autoloader\": { } }");
-            Equal(null, noDefault.Autoloader, "no default section autoloader");
-            Equal(null, noDefault.Kaihen, "no default section kaihen");
         });
 
         Test("キャッシュ再利用と SHA 不一致での停止", () =>

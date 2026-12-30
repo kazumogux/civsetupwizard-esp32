@@ -1,11 +1,14 @@
 using CivSetup.Core.Localization;
 using CivSetup.Core.Placement;
+using CivSetup.Core.Settings;
 
 namespace CivSetupWizard.UI.Pages;
 
 /// <summary>「11 完了」: 完了と以後の起動方法（文言キーは従来どおり s7.*）。</summary>
 internal sealed class FinishPage : WizardPage
 {
+    private readonly SettingsStore _settings = SettingsStore.CreateDefault();
+
     public override string ChipKey => "chip.done";
 
     public override WizardStepId StepId => WizardStepId.Finish;
@@ -15,6 +18,17 @@ internal sealed class FinishPage : WizardPage
     public override string DescriptionKey => "s7.desc";
 
     public override string NextKey => "nav.close";
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+
+        // 完了まで来たら、その組み合わせを「前回導入したバージョン」
+        // として記録する（次回 Step 1 で表示する）。
+        var selection = PlacementSession.CurrentSelection;
+        _settings.TrySaveLastInstalled(
+            selection.Esp32Package.Version, selection.Kaihen.Version, out _);
+    }
 
     protected override void BuildUi(StackLayout stack)
     {
