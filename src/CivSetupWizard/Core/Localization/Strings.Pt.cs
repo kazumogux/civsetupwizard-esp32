@@ -84,6 +84,7 @@ public static partial class Strings
                 "• Mantenha o Switch fora da internet durante e depois deste processo — isso inclui a eShop, o jogo online e as atualizações de sistema.\r\n" +
                 "• Você faz tudo por sua conta e risco. Esta ferramenta não se responsabiliza por console danificado ou dados perdidos.",
             ["s1.agree"] = "Entendo o que foi dito acima e continuo por minha conta e risco",
+            ["s1.credit"] = "Autor: kazumogux (no GitHub)",
             ["s1.notice.toggle.show"] = "▸ Mostrar os avisos",
             ["s1.notice.toggle.hide"] = "▾ Ocultar os avisos",
             ["s1.expressOnly"] = "Já instalado — apenas recolocar o kaiHEN no cartão Express",

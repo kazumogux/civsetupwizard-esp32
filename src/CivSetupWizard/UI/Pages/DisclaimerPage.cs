@@ -223,6 +223,28 @@ internal sealed class DisclaimerPage : WizardPage
             FontStyle.Bold,
             Theme.Accent);
         stack.Add(summary, Math.Max(18, StackLayout.Measure(summary.Text, stack.Width, summary.Font)), 0);
+
+        // 作者クレジット（クリックで GitHub リポジトリを開く）
+        stack.AddSeparator(8);
+        stack.AddToggleLink(
+            L.T("s1.credit"),
+            () =>
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        "https://github.com/kazumogux/civsetupwizard-esp32")
+                    {
+                        UseShellExecute = true,
+                    });
+                }
+                catch (Exception)
+                {
+                    // ブラウザが開けない環境では何もしない。
+                }
+            },
+            gapAfter: 2,
+            indent: 2);
     }
 
     private void AddRouteOptions(StackLayout stack)

@@ -84,6 +84,7 @@ public static partial class Strings
                 "• 이 과정 중과 이후에는 Switch를 인터넷에 연결하지 마세요. e숍, 온라인 플레이, 시스템 업데이트도 포함됩니다.\r\n" +
                 "• 모든 작업은 본인 책임입니다. 이 도구는 본체 손상이나 데이터 손실에 책임지지 않습니다.",
             ["s1.agree"] = "위 내용을 이해했으며, 본인 책임으로 계속합니다",
+            ["s1.credit"] = "제작자: kazumogux (GitHub)",
             ["s1.notice.toggle.show"] = "▸ 주의 사항 표시",
             ["s1.notice.toggle.hide"] = "▾ 주의 사항 숨기기",
             ["s1.expressOnly"] = "이미 설치됨 — Express 카드에 kaiHEN만 다시 배치",

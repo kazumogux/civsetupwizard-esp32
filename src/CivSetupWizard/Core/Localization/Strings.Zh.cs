@@ -84,6 +84,7 @@ public static partial class Strings
                 "• 操作期间和操作之后，都不要让 Switch 连接互联网（包括 eShop、在线游玩和主机更新）。\r\n" +
                 "• 一切后果由您自己承担。本工具不对主机损坏或数据丢失负责。",
             ["s1.agree"] = "我已理解以上内容，并自愿承担风险继续",
+            ["s1.credit"] = "作者：kazumogux（GitHub）",
             ["s1.notice.toggle.show"] = "▸ 显示注意事项",
             ["s1.notice.toggle.hide"] = "▾ 隐藏注意事项",
             ["s1.expressOnly"] = "已完成安装，仅将 kaiHEN 重新放置到 Express 卡",

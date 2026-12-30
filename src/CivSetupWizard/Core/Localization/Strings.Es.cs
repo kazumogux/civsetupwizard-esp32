@@ -75,6 +75,7 @@ public static partial class Strings
             ["s1.heading"] = "Lee esto primero, por favor",
             ["s1.notice"] = "• Esta herramienta solo es compatible con la Nintendo Switch 2 en la versión del sistema 23.0.1. No funcionará en ninguna otra versión.\r\n• Modificar una consola y ejecutar homebrew puede incumplir las condiciones de servicio de Nintendo. Tu consola o tu cuenta pueden ser baneadas.\r\n• Mantén la Switch sin conexión a internet durante y después de este proceso: eso incluye la eShop, el juego en línea y las actualizaciones del sistema.\r\n• Lo haces totalmente bajo tu propia responsabilidad. Esta herramienta no se hace responsable de una consola dañada ni de la pérdida de datos.",
             ["s1.agree"] = "Entiendo lo anterior y continúo bajo mi propia responsabilidad",
+            ["s1.credit"] = "Autor: kazumogux (en GitHub)",
             ["s1.notice.toggle.show"] = "▸ Mostrar los avisos",
             ["s1.notice.toggle.hide"] = "▾ Ocultar los avisos",
             ["s1.expressOnly"] = "Ya está instalado: solo volver a colocar kaiHEN en la tarjeta Express",

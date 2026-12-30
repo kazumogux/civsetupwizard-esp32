@@ -85,6 +85,7 @@ public static partial class Strings
                 "・作業中も作業後も、Switch をインターネットに接続しないでください（eショップ、オンラインプレイ、本体更新を含む）。\r\n" +
                 "・すべて自己責任で行ってください。失敗による本体の故障やデータ消失について、本ツールは責任を負いません。",
             ["s1.agree"] = "上記を理解し、自己責任で実行します",
+            ["s1.credit"] = "作者： kazumogux（GitHubで公開中）",
             ["s1.notice.toggle.show"] = "▸ 注意書きを表示",
             ["s1.notice.toggle.hide"] = "▾ 注意書きを隠す",
             ["s1.expressOnly"] = "導入済みでExpressカードにkaiHEN再配置のみ行う",
@@ -888,6 +889,7 @@ public static partial class Strings
                 "• Keep the Switch off the internet during and after this process — that includes the eShop, online play and system updates.\r\n" +
                 "• You do this entirely at your own risk. This tool is not responsible for a damaged console or lost data.",
             ["s1.agree"] = "I understand the above and continue at my own risk",
+            ["s1.credit"] = "Author: kazumogux (on GitHub)",
             ["s1.notice.toggle.show"] = "▸ Show the notices",
             ["s1.notice.toggle.hide"] = "▾ Hide the notices",
             ["s1.expressOnly"] = "Already set up — only re-place kaiHEN on the Express card",
