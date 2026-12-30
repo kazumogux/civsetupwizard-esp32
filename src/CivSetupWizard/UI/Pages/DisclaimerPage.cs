@@ -1,8 +1,10 @@
 using System.Drawing;
 using System.Windows.Forms;
+using CivSetup.Core.Downloads;
 using CivSetup.Core.Localization;
 using CivSetup.Core.Placement;
 using CivSetup.Core.Settings;
+using CivSetupWizard.Services;
 
 namespace CivSetupWizard.UI.Pages;
 
@@ -20,7 +22,14 @@ internal sealed class DisclaimerPage : WizardPage
     private bool _skipEsp32Flash;
     private bool _includeExFat = true;
     private PlacementRoute _route = PlacementSession.Route;
+    private IReadOnlyList<AutoloaderRelease> _autoloaderReleases = VersionSets.KnownAutoloader;
+    private IReadOnlyList<KaihenRelease> _kaihenReleases = VersionSets.KnownKaihen;
+    private bool _catalogRequested;
+    private bool _updatingBoxes;
+    private ComboBox? _autoloaderBox;
+    private ComboBox? _kaihenBox;
     private bool _showAbout;
+    private bool _showNotice = true;
     private bool _showAdvanced;
 
     private CheckBox _agree = null!;
@@ -63,13 +72,29 @@ internal sealed class DisclaimerPage : WizardPage
         // 外部（設定復元や後続ページ）の配置経路・exFAT選択と同期する。
         _route = PlacementSession.Route;
         SyncCourseToSession(raiseEvent: false);
+        RequestCatalog();
     }
 
     protected override void BuildUi(StackLayout stack)
     {
         // 最重要の警告と同意チェックを上部に配置し、スクロールなしで全体を見渡せるよう余白を調整する。
+        // 同意したら注意書きは自動で畳まれ、下のバージョン選択が見えるようになる
+        // （トグルでいつでも読み直せる）。
         stack.AddSection(L.T("s1.heading"), 4);
-        stack.AddNotice(L.T("s1.notice"), 6);
+        if (_showNotice)
+        {
+            stack.AddNotice(L.T("s1.notice"), 6);
+        }
+
+        stack.AddToggleLink(
+            L.T(_showNotice ? "s1.notice.toggle.hide" : "s1.notice.toggle.show"),
+            () =>
+            {
+                _showNotice = !_showNotice;
+                BeginInvoke(new Action(ApplyLanguage));
+            },
+            gapAfter: 4,
+            indent: 2);
 
         _agreeY = stack.Y;
         stack.AddRequiredCheck(
@@ -95,6 +120,14 @@ internal sealed class DisclaimerPage : WizardPage
             stack.AddSmall(L.T("s1.note1"), 6, indent: 14);
             stack.AddSmall(L.T("s1.note2"), 8, indent: 14);
         }
+
+        stack.AddSeparator(6);
+
+        // バージョン選択は同意の直後・コース選択より前に置く
+        // （ページ下部だと見逃されやすいため）。
+        stack.AddSection(L.T("course.set.heading"), 4);
+        stack.AddSmall(L.T("course.set.note"), 4);
+        AddVersionPickers(stack);
 
         stack.AddSeparator(6);
 
@@ -180,6 +213,8 @@ internal sealed class DisclaimerPage : WizardPage
         stack.Add(_expressOnlyRadio, 22, 1);
         stack.AddSmall(L.T("course.expressOnly.desc"), 6, indent: 22);
 
+        stack.AddSeparator(6);
+
         // 選択中コースのステップ数を明示
         var stepCount = WizardFlowPlanner.Plan(CourseConfig).Count;
         var summary = Theme.Label(
@@ -235,9 +270,167 @@ internal sealed class DisclaimerPage : WizardPage
         stack.AddAt(group, new Rectangle(40, stack.Y, groupWidth, y), 6);
     }
 
+    private void AddVersionPickers(StackLayout stack)
+    {
+        // Civ-Autoloader と kaiHEN をそれぞれプルダウンで選ぶ。
+        // 一覧は GitHub のリリース（新しい順）。取得前・取得失敗時は
+        // 内蔵の既知バージョンだけが並ぶ。
+        var groupWidth = stack.Width - 24;
+        var group = new Panel
+        {
+            BackColor = Color.Transparent,
+        };
+        var y = 0;
+
+        void AddPicker(string label, bool autoloader)
+        {
+            var caption = Theme.Label(label, 9.2f, FontStyle.Bold, Theme.Ink);
+            caption.Bounds = new Rectangle(0, y, groupWidth, 20);
+            group.Controls.Add(caption);
+            y += 22;
+
+            var combo = Theme.Combo();
+            combo.Bounds = new Rectangle(0, y, Math.Min(320, groupWidth), combo.Height);
+            combo.Enabled = _accepted;
+            combo.SelectedIndexChanged += (_, _) =>
+            {
+                if (!_updatingBoxes)
+                {
+                    ApplyVersionSelection();
+                }
+            };
+            group.Controls.Add(combo);
+            if (autoloader)
+            {
+                _autoloaderBox = combo;
+            }
+            else
+            {
+                _kaihenBox = combo;
+            }
+
+            y += combo.Height + 8;
+        }
+
+        AddPicker(L.T("course.set.autoloader"), autoloader: true);
+        AddPicker(L.T("course.set.kaihen"), autoloader: false);
+
+        stack.AddAt(group, new Rectangle(24, stack.Y, groupWidth, y), 6);
+        PopulateVersionBoxes();
+    }
+
+    /// <summary>プルダウンの中身と選択を、現在の選択に合わせて入れ直す。</summary>
+    private void PopulateVersionBoxes()
+    {
+        if (_autoloaderBox is null || _kaihenBox is null)
+        {
+            return;
+        }
+
+        _updatingBoxes = true;
+        try
+        {
+            var selection = PlacementSession.CurrentSelection;
+            _autoloaderBox.Items.Clear();
+            foreach (var release in _autoloaderReleases)
+            {
+                _autoloaderBox.Items.Add(release.Version);
+            }
+
+            _kaihenBox.Items.Clear();
+            foreach (var release in _kaihenReleases)
+            {
+                _kaihenBox.Items.Add(release.Version);
+            }
+
+            _autoloaderBox.SelectedItem = selection.Esp32Package.Version;
+            _kaihenBox.SelectedItem = selection.Kaihen.Version;
+        }
+        finally
+        {
+            _updatingBoxes = false;
+        }
+    }
+
+    /// <summary>プルダウンの選択をセッションと設定へ反映する。</summary>
+    private void ApplyVersionSelection()
+    {
+        if (_autoloaderBox?.SelectedItem is not string autoloaderVersion
+            || _kaihenBox?.SelectedItem is not string kaihenVersion)
+        {
+            return;
+        }
+
+        var autoloader = _autoloaderReleases.FirstOrDefault(r => r.Version == autoloaderVersion);
+        var kaihen = _kaihenReleases.FirstOrDefault(r => r.Version == kaihenVersion);
+        if (autoloader is null || kaihen is null)
+        {
+            return;
+        }
+
+        var current = PlacementSession.CurrentSelection;
+        if (current.Esp32Package.Version == autoloaderVersion
+            && current.Kaihen.Version == kaihenVersion)
+        {
+            return;
+        }
+
+        PlacementSession.SetSelection(
+            new VersionSelection(autoloader.Esp32Package, autoloader.AutoloaderS2, kaihen.Asset));
+        _settings.TrySaveVersionTags(autoloaderVersion, kaihenVersion, out _);
+        RaiseStateChanged();
+    }
+
+    /// <summary>
+    /// GitHub からリリース一覧を取りに行き、届いたらプルダウンを
+    /// 差し替える（選択はバージョン文字列で引き継ぐ）。保存済みの
+    /// バージョン指定が一覧にあれば、ここで解決して反映する。
+    /// </summary>
+    private void RequestCatalog()
+    {
+        if (_catalogRequested)
+        {
+            return;
+        }
+
+        _catalogRequested = true;
+        GitHubReleaseCatalog.GetAsync().ContinueWith(task =>
+        {
+            if (IsDisposed || task.Result is not { } catalog)
+            {
+                return;
+            }
+
+            _autoloaderReleases = catalog.Autoloader;
+            _kaihenReleases = catalog.Kaihen;
+            PlacementSession.Layouts = catalog.Layouts;
+
+            // 保存済みタグが内蔵一覧に無く未解決なら、取得した一覧で解決する。
+            var tags = PlacementSession.SavedVersionTags;
+            var selection = PlacementSession.CurrentSelection;
+            var autoloader = _autoloaderReleases.FirstOrDefault(r => r.Version == tags.Autoloader)
+                ?? _autoloaderReleases.FirstOrDefault(r => r.Version == selection.Esp32Package.Version);
+            var kaihen = _kaihenReleases.FirstOrDefault(r => r.Version == tags.Kaihen)
+                ?? _kaihenReleases.FirstOrDefault(r => r.Version == selection.Kaihen.Version);
+            if (autoloader is not null && kaihen is not null)
+            {
+                PlacementSession.SetSelection(new VersionSelection(
+                    autoloader.Esp32Package, autoloader.AutoloaderS2, kaihen.Asset));
+            }
+
+            PopulateVersionBoxes();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     private void OnAgreeChanged(bool isChecked)
     {
         _accepted = isChecked;
+        if (_accepted)
+        {
+            // 同意済みなら注意書きを畳んで、下の選択肢を見せる。
+            _showNotice = false;
+        }
+
         if (!_accepted)
         {
             _mode = WizardMode.FullSetup;

@@ -258,7 +258,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v1.0.0", AppVersion.Display, "version display");
+            Equal("v1.1.0-pre", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -624,6 +624,24 @@ internal static class Program
                 Equal(5, package.Images.Count, "images");
                 Equal(0x390000L, ProdKeys.KeysOffset, "keys offset");
                 True(package.Images.Any(i => i.Name == "blob_tpl.bin" && i.Offset == 0x110000), "blob_tpl offset");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        });
+
+        Test("keys 位置は呼び出し側の指定がパッケージに反映される", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "civsetup-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var zipPath = Path.Combine(dir, "Civ-Autoloader-esp32-1.6.1-beta.zip");
+                WriteTestPackage(zipPath);
+                var package = AutoloaderPackage.TryLoad(zipPath, out var error, 0x510000);
+                NotNull(package, "loaded: " + error.Key);
+                Equal(0x510000L, package!.KeysOffset, "keys offset from layout");
             }
             finally
             {
@@ -2041,6 +2059,177 @@ internal static class Program
                 Equal(64, asset.Sha256.Length, asset.Id + " sha length");
                 True(asset.Size > 0, asset.Id + " size");
             }
+        });
+
+        Test("バージョンセットは3件で、ピンはセット単位に完結する", () =>
+        {
+            Equal(3, VersionSets.All.Count, "set count");
+            Equal(3, VersionSets.All.Select(set => set.Id).Distinct().Count(), "unique ids");
+            True(ReferenceEquals(VersionSets.Recommended, VersionSets.Default), "default is recommended");
+
+            // 推奨セットは従来ピンと同一で、keys は新配置。
+            True(ReferenceEquals(PinnedAssets.Esp32Package, VersionSets.Recommended.Esp32Package), "recommended esp32 pin");
+            True(ReferenceEquals(PinnedAssets.Kaihen, VersionSets.Recommended.Kaihen), "recommended kaihen pin");
+            Equal(0x390000L, VersionSets.Recommended.KeysOffset, "recommended keys offset");
+            True(VersionSets.Recommended.Verified, "recommended verified");
+
+            // 最新 beta は未検証で、kaiHEN は推奨と同じ 20261219.1。
+            False(VersionSets.LatestBeta.Verified, "latest unverified");
+            Equal("1.7.6-beta", VersionSets.LatestBeta.Esp32Package.Version, "latest esp32 version");
+            Equal("Civ-Autoloader-esp32-1.7.6-beta.zip", VersionSets.LatestBeta.Esp32Package.FileName, "latest esp32 file");
+            Equal(1_812_330, VersionSets.LatestBeta.Esp32Package.Size, "latest esp32 size");
+            Equal("b1a151a24189ce1c8c18c21131838e84a2836c4ba508c5f9bd38a8efba51c11c",
+                VersionSets.LatestBeta.Esp32Package.Sha256, "latest esp32 sha256");
+            Equal(3_166_988, VersionSets.LatestBeta.AutoloaderS2.Size, "latest s2 size");
+            Equal("654eac35235d77c0a19e56557e1398fd8c201a4dd7965c26c8d40ab5263ee1ec",
+                VersionSets.LatestBeta.AutoloaderS2.Sha256, "latest s2 sha256");
+            True(ReferenceEquals(PinnedAssets.Kaihen, VersionSets.LatestBeta.Kaihen), "latest kaihen pin");
+
+            // 旧構成は keys 旧配置 + kaiHEN 20261208.1。
+            Equal("1.6.1-beta", VersionSets.Legacy.Esp32Package.Version, "legacy esp32 version");
+            Equal(1_756_372, VersionSets.Legacy.Esp32Package.Size, "legacy esp32 size");
+            Equal("73a52c688be10c472d372c312f06ff3c22ce318547fa9cd15e4a4ef83cfb6d3b",
+                VersionSets.Legacy.Esp32Package.Sha256, "legacy esp32 sha256");
+            Equal(3_314_444, VersionSets.Legacy.AutoloaderS2.Size, "legacy s2 size");
+            Equal("98ac941e538e35dc15f3adcd59d6ab746d0ce4b82201555019e0674ed5b38bf8",
+                VersionSets.Legacy.AutoloaderS2.Sha256, "legacy s2 sha256");
+            Equal("20261208.1", VersionSets.Legacy.Kaihen.Version, "legacy kaihen version");
+            Equal(20_998_351, VersionSets.Legacy.Kaihen.Size, "legacy kaihen size");
+            Equal("7c06c290fd7afda07fcddee1cae7f8ee26493d44a4071608ef05308ddf128e6e",
+                VersionSets.Legacy.Kaihen.Sha256, "legacy kaihen sha256");
+            Equal(0x510000L, VersionSets.Legacy.KeysOffset, "legacy keys offset");
+
+            foreach (var set in VersionSets.All)
+            {
+                foreach (var asset in new[] { set.Esp32Package, set.AutoloaderS2, set.Kaihen })
+                {
+                    True(asset.Url.StartsWith("https://github.com/SeanHeuc/", StringComparison.Ordinal), set.Id + " " + asset.Id + " url");
+                    False(asset.Url.Contains("latest", StringComparison.OrdinalIgnoreCase), set.Id + " " + asset.Id + " no latest");
+                    Equal(64, asset.Sha256.Length, set.Id + " " + asset.Id + " sha length");
+                    True(asset.Size > 0, set.Id + " " + asset.Id + " size");
+                }
+            }
+
+            True(ReferenceEquals(VersionSets.Legacy, VersionSets.Find("legacy")), "find legacy");
+            Null(VersionSets.Find("no-such-set"), "find unknown");
+            Null(VersionSets.Find(null), "find null");
+        });
+
+        Test("バージョン選択はセッションと設定に残る", () =>
+        {
+            True(ReferenceEquals(PinnedAssets.Esp32Package, PlacementSession.CurrentSelection.Esp32Package), "default selection");
+            var legacy = new VersionSelection(
+                VersionSets.Legacy.Esp32Package, VersionSets.Legacy.AutoloaderS2, VersionSets.Legacy.Kaihen);
+            PlacementSession.SetSelection(legacy);
+            True(ReferenceEquals(legacy, PlacementSession.CurrentSelection), "session selection");
+            PlacementSession.SetSelection(VersionSelection.Default);
+
+            var tags = SettingsStore.ParseVersionTags(
+                "{ \"autoloaderVersion\": \"1.7.6-beta\", \"kaihenVersion\": \"20261208.1\" }");
+            Equal("1.7.6-beta", tags.Autoloader, "tag autoloader");
+            Equal("20261208.1", tags.Kaihen, "tag kaihen");
+
+            // 旧形式（セット ID）からはそのセットのバージョンに読み替える。
+            var migrated = SettingsStore.ParseVersionTags("{ \"versionSet\": \"legacy\" }");
+            Equal("1.6.1-beta", migrated.Autoloader, "migrated autoloader");
+            Equal("20261208.1", migrated.Kaihen, "migrated kaihen");
+            Equal((string?)null, SettingsStore.ParseVersionTags(null).Autoloader, "null json");
+        });
+
+        Test("GitHub リリース一覧を API JSON から組み立てる", () =>
+        {
+            const string autoloaderJson = """
+                [
+                  {
+                    "tag_name": "v1.7.6-beta",
+                    "assets": [
+                      { "name": "Civ-Autoloader-esp32-1.7.6-beta.zip", "size": 1812330,
+                        "browser_download_url": "https://example.invalid/esp32.zip",
+                        "digest": "sha256:b1a151a24189ce1c8c18c21131838e84a2836c4ba508c5f9bd38a8efba51c11c" },
+                      { "name": "Civ-Autoloader-S2.nro", "size": 3166988,
+                        "browser_download_url": "https://example.invalid/s2.nro",
+                        "digest": "sha256:654eac35235d77c0a19e56557e1398fd8c201a4dd7965c26c8d40ab5263ee1ec" },
+                      { "name": "no-digest.bin", "size": 10,
+                        "browser_download_url": "https://example.invalid/x.bin" }
+                    ]
+                  },
+                  {
+                    "tag_name": "v9.9.9",
+                    "assets": [
+                      { "name": "Civ-Autoloader-esp32-9.9.9.zip", "size": 10,
+                        "browser_download_url": "https://example.invalid/only.zip",
+                        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+                    ]
+                  }
+                ]
+                """;
+            var autoloader = GitHubReleases.ParseAutoloaderReleases(autoloaderJson);
+            Equal(1, autoloader.Count, "only complete releases");
+            Equal("1.7.6-beta", autoloader[0].Version, "version strips v");
+            Equal("b1a151a24189ce1c8c18c21131838e84a2836c4ba508c5f9bd38a8efba51c11c",
+                autoloader[0].Esp32Package.Sha256, "digest becomes pin sha");
+            Equal(3_166_988, autoloader[0].AutoloaderS2.Size, "s2 size");
+
+            const string kaihenJson = """
+                [
+                  {
+                    "tag_name": "20261219.1",
+                    "assets": [
+                      { "name": "kaiHEN-20261219.1.zip", "size": 21005617,
+                        "browser_download_url": "https://example.invalid/kaihen.zip",
+                        "digest": "sha256:8ca005f6e496b94eed6293eba591dc8fcd667289fcc6f699f90019db43a3cd68" }
+                    ]
+                  }
+                ]
+                """;
+            var kaihen = GitHubReleases.ParseKaihenReleases(kaihenJson);
+            Equal(1, kaihen.Count, "kaihen count");
+            Equal("20261219.1", kaihen[0].Version, "kaihen version");
+            Equal("kaiHEN-20261219.1.zip", kaihen[0].Asset.FileName, "kaihen file");
+
+            // 公式 kaiHEN 1.0.0（アンダースコア命名 kaihen_1_0_0.zip）も拾える。
+            const string officialJson = """
+                [
+                  {
+                    "tag_name": "1.0.0",
+                    "published_at": "2026-12-29T19:32:01Z",
+                    "assets": [
+                      { "name": "kaihen_1_0_0.zip", "size": 21482550,
+                        "browser_download_url": "https://example.invalid/kaihen100.zip",
+                        "digest": "sha256:2b4d5c658fa0eff3858076c1e8fc7012b65b37c5ca6e5a94824433876a552e43" }
+                    ]
+                  }
+                ]
+                """;
+            var official = GitHubReleases.ParseKaihenReleases(officialJson);
+            Equal(1, official.Count, "official kaihen count");
+            Equal("1.0.0", official[0].Version, "official kaihen version");
+            Equal("kaihen_1_0_0.zip", official[0].Asset.FileName, "official kaihen file");
+
+            // 公式と fork を混ぜると公開日時の新しい順（1.0.0 が先頭）。
+            var merged = GitHubReleases.MergeKaihenReleases(official, kaihen);
+            Equal(2, merged.Count, "merged kaihen count");
+            Equal("1.0.0", merged[0].Version, "merged newest first");
+            Equal("20261219.1", merged[1].Version, "merged second");
+        });
+
+        Test("書き込み配置は定義 JSON から読め、内蔵分は既知オフセットを持つ", () =>
+        {
+            const string json = """
+                { "autoloader": {
+                    "1.7.6-beta": { "keysOffset": "0x390000",
+                        "images": [["0x0", "bootloader.bin"], ["0x10000", "Civ-Autoloader-esp32.bin"]] },
+                    "broken": { "keysOffset": "zzz", "images": [] }
+                } }
+                """;
+            var parsed = LayoutCatalog.Parse(json);
+            Equal(1, parsed.Count, "broken entries skipped");
+            Equal(0x390000L, parsed["1.7.6-beta"].KeysOffset, "parsed keys offset");
+            Equal(2, parsed["1.7.6-beta"].Images.Count, "parsed images");
+
+            Equal(0x390000L, LayoutCatalog.BuiltIn["1.7.0-beta"].KeysOffset, "builtin 1.7.0 keys");
+            Equal(0x510000L, LayoutCatalog.BuiltIn["1.6.1-beta"].KeysOffset, "builtin 1.6.1 keys");
+            Equal(5, LayoutCatalog.BuiltIn["1.7.6-beta"].Images.Count, "builtin images");
         });
 
         Test("キャッシュ再利用と SHA 不一致での停止", () =>

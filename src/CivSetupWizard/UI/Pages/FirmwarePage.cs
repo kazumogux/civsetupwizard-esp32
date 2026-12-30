@@ -192,7 +192,7 @@ internal sealed class FirmwarePage : WizardPage
         if (pkgReady && !_downloading)
         {
             var readyText = _packageFromCache
-                ? L.F("s3.pkg.ready", PinnedAssets.Esp32Package.FileName, PinnedAssets.Esp32Package.SizeText)
+                ? L.F("s3.pkg.ready", PlacementSession.CurrentSelection.Esp32Package.FileName, PlacementSession.CurrentSelection.Esp32Package.SizeText)
                 : L.Format(_packageMessage ?? Msg.Of("s3.pkg.none"));
             _packageLabel = Theme.Label(readyText, 9.2f, FontStyle.Bold, Theme.Accent);
             stack.Add(_packageLabel, Math.Max(20, StackLayout.Measure(_packageLabel.Text, stack.Width, _packageLabel.Font)), 4);
@@ -435,25 +435,41 @@ internal sealed class FirmwarePage : WizardPage
         }
 
         var downloader = new PinnedDownloader();
-        if (!downloader.TryGetCached(PinnedAssets.Esp32Package, out var path))
+        if (!downloader.TryGetCached(PlacementSession.CurrentSelection.Esp32Package, out var path))
         {
             _package = null;
             _packageInvalid = false;
             _packageFromCache = false;
-            _packageMessage = Msg.Of("dl.cache.none", PinnedAssets.Esp32Package.FileName,
-                PinnedAssets.Esp32Package.SizeText, downloader.CacheDirectory);
+            _packageMessage = Msg.Of("dl.cache.none", PlacementSession.CurrentSelection.Esp32Package.FileName,
+                PlacementSession.CurrentSelection.Esp32Package.SizeText, downloader.CacheDirectory);
             _packageColor = Theme.Muted;
             return;
         }
 
-        _package = AutoloaderPackage.TryLoad(path, out var error);
+        _package = TryLoadSelected(path, out var error);
         _packageInvalid = _package is null;
         _packageFromCache = _package is not null;
         _packageMessage = _package is null
             ? error
-            : Msg.Of("dl.cache.cached", PinnedAssets.Esp32Package.FileName,
-                PinnedAssets.Esp32Package.SizeText, path);
+            : Msg.Of("dl.cache.cached", PlacementSession.CurrentSelection.Esp32Package.FileName,
+                PlacementSession.CurrentSelection.Esp32Package.SizeText, path);
         _packageColor = _package is null ? Theme.Danger : Theme.Accent;
+    }
+
+    /// <summary>
+    /// 選択中バージョンのパッケージを、そのバージョンの書き込み配置で
+    /// 読み込む。配置が未登録のバージョンは読み込まず、その旨を返す。
+    /// </summary>
+    private AutoloaderPackage? TryLoadSelected(string path, out Msg error)
+    {
+        var version = PlacementSession.CurrentSelection.Esp32Package.Version;
+        if (!PlacementSession.Layouts.TryGetValue(version, out var layout))
+        {
+            error = Msg.Of("fw.layout.missing", version);
+            return null;
+        }
+
+        return AutoloaderPackage.TryLoad(path, out error, layout.KeysOffset, layout.Images);
     }
 
     /// <summary>前回選択した prod.keys のパスを復元する（パスだけ保存、値は保存しない）。</summary>
@@ -1068,7 +1084,7 @@ internal sealed class FirmwarePage : WizardPage
                         HideBanner();
                     }
                 }),
-                _cts.Token).ConfigureAwait(true);
+                _cts.Token, _package?.KeysOffset ?? ProdKeys.KeysOffset).ConfigureAwait(true);
 
             _done = outcome.Success;
             _progressValue = outcome.Success ? 100 : _progressValue;
@@ -1180,7 +1196,7 @@ internal sealed class FirmwarePage : WizardPage
             var downloader = new PinnedDownloader();
             var forceRefresh = _packageFromCache;
             var path = await downloader.GetAsync(
-                PinnedAssets.Esp32Package,
+                PlacementSession.CurrentSelection.Esp32Package,
                 (received, total) => Post(() =>
                 {
                     var percent = total > 0 ? (int)Math.Clamp(received * 100 / total, 0, 100) : 0;
@@ -1196,7 +1212,7 @@ internal sealed class FirmwarePage : WizardPage
                 _cts.Token,
                 forceRefresh).ConfigureAwait(true);
 
-            _package = AutoloaderPackage.TryLoad(path, out var error);
+            _package = TryLoadSelected(path, out var error);
             _packageInvalid = _package is null;
             _packageFromCache = _package is not null;
             if (_package is null)
@@ -1208,8 +1224,8 @@ internal sealed class FirmwarePage : WizardPage
             {
                 _packageMessage = Msg.Of(
                     "dl.cache.cached",
-                    PinnedAssets.Esp32Package.FileName,
-                    PinnedAssets.Esp32Package.SizeText,
+                    PlacementSession.CurrentSelection.Esp32Package.FileName,
+                    PlacementSession.CurrentSelection.Esp32Package.SizeText,
                     path);
                 _packageColor = Theme.Accent;
             }

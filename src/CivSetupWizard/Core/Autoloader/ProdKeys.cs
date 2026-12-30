@@ -18,7 +18,11 @@ public static class ProdKeys
     public const int KeyLength = 16;
     public const int BlobLength = 76;
     public const int KeysPartitionSize = 0x100;
-    /// <summary>keys パーティションの書き込み先（v1.7.0-beta のコンパクト配置。旧 0x510000 から移動）。</summary>
+    /// <summary>
+    /// keys パーティションの書き込み先の既定値（推奨セット v1.7.0-beta のコンパクト配置。
+    /// 旧 0x510000 から移動）。実際の書き込み先は選択中バージョンセットの
+    /// KeysOffset を使う（旧構成セットは 0x510000）。
+    /// </summary>
     public const long KeysOffset = 0x390000;
 
     /// <summary>LDN 参加に必要な 4 鍵（上流 flash_prebuilt.py の NEEDED と同じ順序）。</summary>

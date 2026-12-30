@@ -202,8 +202,8 @@ internal sealed class SdPreparationPage : WizardPage
     private void RefreshCacheState()
     {
         var downloader = new PinnedDownloader();
-        _kaihenCached = downloader.TryGetCached(PinnedAssets.Kaihen, out _);
-        _s2Cached = downloader.TryGetCached(PinnedAssets.AutoloaderS2, out _);
+        _kaihenCached = downloader.TryGetCached(PlacementSession.CurrentSelection.Kaihen, out _);
+        _s2Cached = downloader.TryGetCached(PlacementSession.CurrentSelection.AutoloaderS2, out _);
     }
 
     private string CacheStatusText() => L.F(
@@ -224,7 +224,7 @@ internal sealed class SdPreparationPage : WizardPage
     {
         stack.AddBody(L.T("s5.body"), 6);
         var pinLabel = Theme.Label(
-            L.F("sd.pin.line", PinnedAssets.Kaihen.Version, PinnedAssets.Esp32Package.Version),
+            L.F("sd.pin.line", PlacementSession.CurrentSelection.Kaihen.Version, PlacementSession.CurrentSelection.Esp32Package.Version),
             9f, FontStyle.Bold, Theme.Accent);
         stack.Add(pinLabel, Math.Max(20, StackLayout.Measure(pinLabel.Text, stack.Width, pinLabel.Font)), 8);
 
@@ -642,16 +642,37 @@ internal sealed class SdPreparationPage : WizardPage
         _ => Theme.Danger,
     };
 
-    private void RescanDrives(string? preserveRootPath = null)
+    private bool _scanning;
+
+    private async void RescanDrives(string? preserveRootPath = null)
     {
-        if (_busy)
+        if (_busy || _scanning)
         {
             return;
         }
 
-        _drivePicker.Rescan(preserveRootPath);
+        // ドライブ列挙とカード確認は、応答の遅い SD リーダーで
+        // UI スレッドを固めないようバックグラウンドで実行する。
+        _scanning = true;
+        try
+        {
+            await Task.Run(() =>
+            {
+                _drivePicker.Rescan(preserveRootPath);
+                RefreshCardStatus();
+            });
+        }
+        finally
+        {
+            _scanning = false;
+        }
+
+        if (IsDisposed)
+        {
+            return;
+        }
+
         PlacementSession.SetSelectedSdDriveRoot(SelectedDrive?.RootPath);
-        RefreshCardStatus();
         ApplyLanguage();
         RaiseStateChanged();
     }
@@ -871,7 +892,7 @@ internal sealed class SdPreparationPage : WizardPage
             });
 
             var kaihenZip = await downloader.GetAsync(
-                PinnedAssets.Kaihen, downloadProgress,
+                PlacementSession.CurrentSelection.Kaihen, downloadProgress,
                 message => Post(() => SetInstallStatus(message, Theme.Muted)),
                 _cts.Token).ConfigureAwait(true);
 
@@ -879,7 +900,7 @@ internal sealed class SdPreparationPage : WizardPage
             if (_includeS2)
             {
                 s2Path = await downloader.GetAsync(
-                    PinnedAssets.AutoloaderS2, downloadProgress,
+                    PlacementSession.CurrentSelection.AutoloaderS2, downloadProgress,
                     message => Post(() => SetInstallStatus(message, Theme.Muted)),
                     _cts.Token).ConfigureAwait(true);
             }
@@ -945,7 +966,7 @@ internal sealed class SdPreparationPage : WizardPage
                 L.F(
                     "sd.install.confirm.body",
                     DrivePickerSection.DriveText(drive),
-                    PinnedAssets.Kaihen.Version,
+                    PlacementSession.CurrentSelection.Kaihen.Version,
                     plan.FileCount,
                     ReleaseSource.FormatBytes(plan.TotalBytes),
                     plan.OverwritePaths.Count,

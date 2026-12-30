@@ -34,6 +34,11 @@ internal sealed class DrivePickerSection
     public bool HasCandidate => _drives.Any(d =>
         DriveFilter.Classify(d, SystemRoot) == DriveCategory.Candidate);
 
+    /// <summary>
+    /// ドライブ列挙と状態読み取り。応答の遅いドライブ（SD リーダー等）で
+    /// 長時間ブロックし得るため、UI スレッドから直接呼ばず、
+    /// Task.Run の中から呼ぶこと（状態の読み書きだけを行う）。
+    /// </summary>
     public void Rescan(string? preferredRootPath = null)
     {
         var previousRoot = preferredRootPath ?? SelectedDrive?.RootPath;

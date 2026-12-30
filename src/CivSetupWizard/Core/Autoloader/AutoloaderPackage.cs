@@ -17,7 +17,8 @@ public sealed record FlashImage(string Name, long Offset, byte[] Data, string Sh
 public sealed record AutoloaderPackage(
     string SourceName,
     string? Version,
-    IReadOnlyList<FlashImage> Images)
+    IReadOnlyList<FlashImage> Images,
+    long KeysOffset)
 {
     /// <summary>上流 flash_prebuilt.py の IMAGES と同一の配置。</summary>
     public static readonly IReadOnlyList<(long Offset, string Name)> RequiredImages = new[]
@@ -36,19 +37,21 @@ public sealed record AutoloaderPackage(
     public const int MaxEntries = 256;
 
     /// <summary>zip ファイルまたは展開フォルダを読み、SHA256SUMS で検証する。</summary>
-    public static AutoloaderPackage? TryLoad(string path, out Msg error)
+    public static AutoloaderPackage? TryLoad(
+        string path, out Msg error, long keysOffset = ProdKeys.KeysOffset,
+        IReadOnlyList<(long Offset, string Name)>? layout = null)
     {
         error = default;
         try
         {
             if (Directory.Exists(path))
             {
-                return TryLoadFolder(path, out error);
+                return TryLoadFolder(path, out error, keysOffset, layout);
             }
 
             if (File.Exists(path))
             {
-                return TryLoadZip(path, out error);
+                return TryLoadZip(path, out error, keysOffset, layout);
             }
 
             error = Msg.Of("pkg.notFound", Path.GetFileName(path));
@@ -61,7 +64,9 @@ public sealed record AutoloaderPackage(
         }
     }
 
-    private static AutoloaderPackage? TryLoadZip(string path, out Msg error)
+    private static AutoloaderPackage? TryLoadZip(
+        string path, out Msg error, long keysOffset,
+        IReadOnlyList<(long Offset, string Name)>? layout)
     {
         error = default;
         var info = new FileInfo(path);
@@ -134,16 +139,20 @@ public sealed record AutoloaderPackage(
             files[leaf] = memory.ToArray();
         }
 
-        return Build(info.Name, ExtractVersion(info.Name), files, out error);
+        return Build(info.Name, ExtractVersion(info.Name), files, out error, keysOffset, layout);
     }
 
-    private static AutoloaderPackage? TryLoadFolder(string path, out Msg error)
+    private static AutoloaderPackage? TryLoadFolder(
+        string path, out Msg error, long keysOffset,
+        IReadOnlyList<(long Offset, string Name)>? layout)
     {
         error = default;
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         long total = 0;
 
-        foreach (var leaf in RequiredImages.Select(i => i.Name).Append(ChecksumsName))
+        var wanted = (layout ?? RequiredImages).Select(i => i.Name).Append(ChecksumsName);
+
+        foreach (var leaf in wanted)
         {
             var filePath = Path.Combine(path, leaf);
             if (!File.Exists(filePath))
@@ -169,18 +178,24 @@ public sealed record AutoloaderPackage(
         }
 
         var folderName = new DirectoryInfo(path).Name;
-        return Build(folderName, ExtractVersion(folderName), files, out error);
+        return Build(folderName, ExtractVersion(folderName), files, out error, keysOffset, layout);
     }
 
     private static AutoloaderPackage? Build(
         string sourceName,
         string? version,
         IReadOnlyDictionary<string, byte[]> files,
-        out Msg error)
+        out Msg error,
+        long keysOffset,
+        IReadOnlyList<(long Offset, string Name)>? layoutOverride)
     {
         error = default;
 
-        var missing = RequiredImages
+        // 配置は呼び出し側（配布定義ファイル）から渡されたものを正とし、
+        // 無ければ従来の固定配置を使う。
+        var layout = layoutOverride ?? RequiredImages;
+
+        var missing = layout
             .Where(image => !files.ContainsKey(image.Name))
             .Select(image => image.Name)
             .ToArray();
@@ -198,7 +213,7 @@ public sealed record AutoloaderPackage(
 
         var expected = ParseChecksums(System.Text.Encoding.UTF8.GetString(sumsBytes));
         var images = new List<FlashImage>();
-        foreach (var (offset, name) in RequiredImages)
+        foreach (var (offset, name) in layout)
         {
             var data = files[name];
             if (data.Length == 0)
@@ -223,20 +238,21 @@ public sealed record AutoloaderPackage(
             images.Add(new FlashImage(name, offset, data, sha));
         }
 
-        // bootloader とアプリは ESP32 イメージ形式のはず。blob / partition-table は対象外。
-        foreach (var name in new[] { "bootloader.bin", "Civ-Autoloader-esp32.bin" })
+        // bootloader とアプリ本体は ESP32 イメージ形式のはず。blob / partition-table は対象外。
+        foreach (var image in images.Where(i =>
+            string.Equals(i.Name, "bootloader.bin", StringComparison.OrdinalIgnoreCase)
+            || i.Name.EndsWith("esp32.bin", StringComparison.OrdinalIgnoreCase)))
         {
-            var image = images.First(i => i.Name == name);
             if (image.Data.Length < 16 || image.Data[0] != FirmwareImageChecks.ImageMagic)
             {
-                error = Msg.Of("pkg.badImage", name);
+                error = Msg.Of("pkg.badImage", image.Name);
                 return null;
             }
         }
 
         var regionError = Esp32FlashPlan.ValidateRegions(
             images.Select(i => new Esp32FlashPlan.Region(i.Name, i.Offset, i.Data.LongLength))
-                .Append(new Esp32FlashPlan.Region("keys", ProdKeys.KeysOffset, ProdKeys.BlobLength))
+                .Append(new Esp32FlashPlan.Region("keys", keysOffset, ProdKeys.BlobLength))
                 .ToArray());
         if (regionError is not null)
         {
@@ -244,7 +260,7 @@ public sealed record AutoloaderPackage(
             return null;
         }
 
-        return new AutoloaderPackage(sourceName, version, images);
+        return new AutoloaderPackage(sourceName, version, images, keysOffset);
     }
 
     /// <summary>SHA256SUMS の各行（"hex  name" / "hex *name"）を読む。不正行は無視する。</summary>
@@ -285,7 +301,9 @@ public sealed record AutoloaderPackage(
 
     private static bool IsWanted(string leaf) =>
         string.Equals(leaf, ChecksumsName, StringComparison.OrdinalIgnoreCase)
-        || RequiredImages.Any(image => string.Equals(image.Name, leaf, StringComparison.OrdinalIgnoreCase));
+        // 配置は配布定義で決まるため、bin は名前を問わず取り込む
+        // （サイズ上限と SHA256SUMS 照合で検証する）。
+        || leaf.EndsWith(".bin", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>ファイル名からバージョンを取り出す（例: Civ-Autoloader-esp32-1.7.0-beta.zip → 1.7.0-beta）。</summary>
     public static string? ExtractVersion(string name)

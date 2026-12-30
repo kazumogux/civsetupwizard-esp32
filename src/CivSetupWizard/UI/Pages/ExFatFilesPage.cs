@@ -593,15 +593,36 @@ internal sealed class ExFatFilesPage : WizardPage
         _ => Theme.Danger,
     };
 
-    private void RescanDrives(string? preserveRootPath = null)
+    private bool _scanning;
+
+    private async void RescanDrives(string? preserveRootPath = null)
     {
-        if (_busy)
+        if (_busy || _scanning)
         {
             return;
         }
 
-        _drivePicker.Rescan(preserveRootPath);
-        RefreshCardStatus();
+        // ドライブ列挙とカード確認は、応答の遅い SD リーダーで
+        // UI スレッドを固めないようバックグラウンドで実行する。
+        _scanning = true;
+        try
+        {
+            await Task.Run(() =>
+            {
+                _drivePicker.Rescan(preserveRootPath);
+                RefreshCardStatus();
+            });
+        }
+        finally
+        {
+            _scanning = false;
+        }
+
+        if (IsDisposed)
+        {
+            return;
+        }
+
         ApplyLanguage();
         RaiseStateChanged();
     }

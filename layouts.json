@@ -1,0 +1,129 @@
+{
+  "autoloader": {
+    "1.7.7-beta": {
+      "keysOffset": "0x390000",
+      "images": [
+        [
+          "0x0",
+          "bootloader.bin"
+        ],
+        [
+          "0x8000",
+          "partition-table.bin"
+        ],
+        [
+          "0x10000",
+          "Civ-Autoloader-esp32.bin"
+        ],
+        [
+          "0x110000",
+          "blob_tpl.bin"
+        ],
+        [
+          "0x290000",
+          "blob_apply.bin"
+        ]
+      ]
+    },
+    "1.7.6-beta": {
+      "keysOffset": "0x390000",
+      "images": [
+        [
+          "0x0",
+          "bootloader.bin"
+        ],
+        [
+          "0x8000",
+          "partition-table.bin"
+        ],
+        [
+          "0x10000",
+          "Civ-Autoloader-esp32.bin"
+        ],
+        [
+          "0x110000",
+          "blob_tpl.bin"
+        ],
+        [
+          "0x290000",
+          "blob_apply.bin"
+        ]
+      ]
+    },
+    "1.7.5-beta": {
+      "keysOffset": "0x390000",
+      "images": [
+        [
+          "0x0",
+          "bootloader.bin"
+        ],
+        [
+          "0x8000",
+          "partition-table.bin"
+        ],
+        [
+          "0x10000",
+          "Civ-Autoloader-esp32.bin"
+        ],
+        [
+          "0x110000",
+          "blob_tpl.bin"
+        ],
+        [
+          "0x290000",
+          "blob_apply.bin"
+        ]
+      ]
+    },
+    "1.7.0-beta": {
+      "keysOffset": "0x390000",
+      "images": [
+        [
+          "0x0",
+          "bootloader.bin"
+        ],
+        [
+          "0x8000",
+          "partition-table.bin"
+        ],
+        [
+          "0x10000",
+          "Civ-Autoloader-esp32.bin"
+        ],
+        [
+          "0x110000",
+          "blob_tpl.bin"
+        ],
+        [
+          "0x290000",
+          "blob_apply.bin"
+        ]
+      ]
+    },
+    "1.6.1-beta": {
+      "keysOffset": "0x510000",
+      "images": [
+        [
+          "0x0",
+          "bootloader.bin"
+        ],
+        [
+          "0x8000",
+          "partition-table.bin"
+        ],
+        [
+          "0x10000",
+          "Civ-Autoloader-esp32.bin"
+        ],
+        [
+          "0x110000",
+          "blob_tpl.bin"
+        ],
+        [
+          "0x290000",
+          "blob_apply.bin"
+        ]
+      ]
+    }
+  }
+}

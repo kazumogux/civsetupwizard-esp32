@@ -1,3 +1,4 @@
+using CivSetup.Core.Downloads;
 using CivSetup.Core.ExFat;
 using CivSetup.Core.Homebrew;
 using CivSetup.Core.Localization;
@@ -175,6 +176,24 @@ public static class PlacementSession
 
     /// <summary>Step 1 で選んだ現在のコース設定。</summary>
     public static WizardCourseConfig Course { get; private set; } = WizardCourseConfig.Default();
+
+    /// <summary>Step 1 で選んだバージョン選択（ダウンロード対象はこれに従う）。</summary>
+    public static VersionSelection CurrentSelection { get; private set; } = VersionSelection.Default;
+
+    public static void SetSelection(VersionSelection selection) => CurrentSelection = selection;
+
+    /// <summary>
+    /// 設定に保存されていたバージョン指定（タグ）。内蔵の既知ピンに
+    /// 無いバージョンは、リリース一覧の取得後に Step 1 が解決する。
+    /// </summary>
+    public static (string? Autoloader, string? Kaihen) SavedVersionTags { get; set; }
+
+    /// <summary>
+    /// 書き込み配置の定義（バージョン → 配置）。内蔵分で初期化され、
+    /// 定義ファイルの取得後に Step 1 が差し替える。
+    /// </summary>
+    public static IReadOnlyDictionary<string, AutoloaderLayout> Layouts { get; set; }
+        = LayoutCatalog.BuiltIn;
 
     public static void SetSelectedSdDriveRoot(string? rootPath) =>
         SelectedSdDriveRoot = string.IsNullOrWhiteSpace(rootPath) ? null : rootPath;

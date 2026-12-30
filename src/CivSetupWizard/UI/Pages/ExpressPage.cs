@@ -133,7 +133,7 @@ internal sealed class ExpressPage : WizardPage
     {
         stack.AddBody(L.T("express.body"), 8);
         var pinLabel = Theme.Label(
-            L.F("sd.pin.line", PinnedAssets.Kaihen.Version, PinnedAssets.Esp32Package.Version),
+            L.F("sd.pin.line", PlacementSession.CurrentSelection.Kaihen.Version, PlacementSession.CurrentSelection.Esp32Package.Version),
             9f, FontStyle.Bold, Theme.Accent);
         stack.Add(pinLabel, Math.Max(20, StackLayout.Measure(pinLabel.Text, stack.Width, pinLabel.Font)), 8);
 
@@ -362,7 +362,7 @@ internal sealed class ExpressPage : WizardPage
             });
 
             var kaihenZip = await downloader.GetAsync(
-                PinnedAssets.Kaihen, downloadProgress,
+                PlacementSession.CurrentSelection.Kaihen, downloadProgress,
                 message => Post(() => SetStatus(message, Theme.Muted)),
                 _cts.Token).ConfigureAwait(true);
 
@@ -370,7 +370,7 @@ internal sealed class ExpressPage : WizardPage
             if (PlacementSession.IncludeS2)
             {
                 s2Path = await downloader.GetAsync(
-                    PinnedAssets.AutoloaderS2, downloadProgress,
+                    PlacementSession.CurrentSelection.AutoloaderS2, downloadProgress,
                     message => Post(() => SetStatus(message, Theme.Muted)),
                     _cts.Token).ConfigureAwait(true);
             }
@@ -541,15 +541,36 @@ internal sealed class ExpressPage : WizardPage
     private Color DriveInfoColor() =>
         SelectedVerdict == ExpressDriveVerdict.OkExFat ? Theme.Accent : Theme.Danger;
 
-    private void RescanDrives(string? preserveRootPath = null)
+    private bool _scanning;
+
+    private async void RescanDrives(string? preserveRootPath = null)
     {
-        if (_busy)
+        if (_busy || _scanning)
         {
             return;
         }
 
-        _drivePicker.Rescan(preserveRootPath);
-        RefreshCardStatus();
+        // ドライブ列挙とカード確認は、応答の遅い SD リーダーで
+        // UI スレッドを固めないようバックグラウンドで実行する。
+        _scanning = true;
+        try
+        {
+            await Task.Run(() =>
+            {
+                _drivePicker.Rescan(preserveRootPath);
+                RefreshCardStatus();
+            });
+        }
+        finally
+        {
+            _scanning = false;
+        }
+
+        if (IsDisposed)
+        {
+            return;
+        }
+
         ApplyLanguage();
         RaiseStateChanged();
     }

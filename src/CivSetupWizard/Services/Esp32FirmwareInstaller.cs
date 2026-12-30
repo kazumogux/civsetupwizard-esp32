@@ -36,11 +36,12 @@ public sealed class Esp32FirmwareInstaller
         IProgress<int>? progressPercent,
         Action<Msg> log,
         Action<Msg> status,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long keysOffset = ProdKeys.KeysOffset)
     {
         status(Msg.Of("esp.connecting", portName));
         return await Task.Run(
-            () => FlashCore(portName, package, keysBlob, progressPercent, log, status, cancellationToken),
+            () => FlashCore(portName, package, keysBlob, progressPercent, log, status, cancellationToken, keysOffset),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -51,14 +52,15 @@ public sealed class Esp32FirmwareInstaller
         IProgress<int>? progressPercent,
         Action<Msg> log,
         Action<Msg> status,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long keysOffset)
     {
         IEsp32Transport? transport = null;
         try
         {
             var regions = package.Images
                 .Select(i => new Esp32FlashPlan.Region(i.Name, i.Offset, i.Data.LongLength))
-                .Append(new Esp32FlashPlan.Region("keys", ProdKeys.KeysOffset, keysBlob.LongLength))
+                .Append(new Esp32FlashPlan.Region("keys", keysOffset, keysBlob.LongLength))
                 .ToArray();
             var regionError = Esp32FlashPlan.ValidateRegions(regions);
             if (regionError is not null)
@@ -131,10 +133,10 @@ public sealed class Esp32FirmwareInstaller
             // keys blob（中身も MD5 値もログに出さない）
             cancellationToken.ThrowIfCancellationRequested();
             status(Msg.Of("esp.writingKeys"));
-            client.WriteImage(keysBlob, ProdKeys.KeysOffset, null, cancellationToken);
+            client.WriteImage(keysBlob, keysOffset, null, cancellationToken);
             Report(keysBlob.LongLength);
             status(Msg.Of("esp.verifyingKeys"));
-            if (!Verify(client, ProdKeys.KeysOffset, keysBlob, "keys", log, cancellationToken, logMd5: false))
+            if (!Verify(client, keysOffset, keysBlob, "keys", log, cancellationToken, logMd5: false))
             {
                 return new Esp32FlashOutcome(false, Msg.Of("esp.md5MismatchKeys"), device);
             }

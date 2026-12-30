@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CivSetup.Core.Downloads;
 using CivSetup.Core.Localization;
 using CivSetup.Core.ExFat;
 using CivSetup.Core.Placement;
@@ -21,6 +22,9 @@ public sealed class SettingsStore
     private const string LanguageProperty = "language";
     private const string ProdKeysPathProperty = "prodKeysPath";
     private const string PlacementRouteProperty = "placementRoute";
+    private const string VersionSetProperty = "versionSet";
+    private const string AutoloaderVersionProperty = "autoloaderVersion";
+    private const string KaihenVersionProperty = "kaihenVersion";
     private const string Nx1FirmwarePathProperty = "nx1FirmwarePath";
     private const string Nx2FirmwarePathProperty = "nx2FirmwarePath";
     private const string ExFatInstallerPlacedProperty = "exFatInstallerPlaced";
@@ -165,6 +169,50 @@ public sealed class SettingsStore
 
     public static PlacementRoute? ParsePlacementRoute(string? json) =>
         PlacementRoutes.Parse(ParseStringProperty(json, PlacementRouteProperty));
+
+    /// <summary>
+    /// 保存済みのバージョン指定（Autoloader / kaiHEN のバージョン文字列）。
+    /// 旧形式（versionSet のセット ID）しか無い場合は、そのセットの
+    /// バージョンに読み替える。
+    /// </summary>
+    public (string? Autoloader, string? Kaihen) LoadVersionTags()
+    {
+        try
+        {
+            return ParseVersionTags(ReadExistingJson());
+        }
+        catch (Exception)
+        {
+            return (null, null);
+        }
+    }
+
+    public bool TrySaveVersionTags(string autoloaderVersion, string kaihenVersion, out string? error)
+    {
+        if (!TryUpdate(AutoloaderVersionProperty, autoloaderVersion, out error))
+        {
+            return false;
+        }
+
+        return TryUpdate(KaihenVersionProperty, kaihenVersion, out error);
+    }
+
+    public static (string? Autoloader, string? Kaihen) ParseVersionTags(string? json)
+    {
+        var autoloader = ParseStringProperty(json, AutoloaderVersionProperty);
+        var kaihen = ParseStringProperty(json, KaihenVersionProperty);
+        if (autoloader is null && kaihen is null)
+        {
+            // 旧形式からの移行: セット ID をそのセットのバージョンに読み替える。
+            var set = VersionSets.Find(ParseStringProperty(json, VersionSetProperty));
+            if (set is not null)
+            {
+                return (set.Esp32Package.Version, set.Kaihen.Version);
+            }
+        }
+
+        return (autoloader, kaihen);
+    }
 
     /// <summary>
     /// SD 配置の記録（インストーラー・付随ファイル・配置ファイル名）。
