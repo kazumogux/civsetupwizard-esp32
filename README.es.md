@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | Español | [中文](README.zh.md) | [Português](README.pt.md) | [한국어](README.ko.md)
 
-**Versión v1.0.0**
+**Versión v1.1.0**
 
 CivSetupWizard - ESP32 es un asistente de configuración para Windows para
 instalar kaiHEN en una Switch 2 (FW 23.0.1) usando Civ VII. Se necesitan una
@@ -103,8 +103,8 @@ firmware de Switch 1/2 nunca se incluyen ni se descargan automáticamente.
 
 | Descarga | Archivo | Necesita |
 | --- | --- | --- |
-| Ligera | `CivSetupWizard-ESP32-v1.0.0-win-x64.zip` (~0,6 MB) | .NET 8 Desktop Runtime |
-| Autónoma | `CivSetupWizard-ESP32-v1.0.0-win-x64-self-contained.zip` (~63 MB) | nada |
+| Ligera | `CivSetupWizard-ESP32-v1.1.0-win-x64.zip` (~0,6 MB) | .NET 8 Desktop Runtime |
+| Autónoma | `CivSetupWizard-ESP32-v1.1.0-win-x64-self-contained.zip` (~63 MB) | nada |
 
 Ambos zip incluyen `third_party/Civ-Autoloader/` (licencias y avisos de
 terceros). Ninguno contiene firmware ni kaiHEN.

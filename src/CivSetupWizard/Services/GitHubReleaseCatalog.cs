@@ -14,7 +14,8 @@ internal static class GitHubReleaseCatalog
     public sealed record Catalog(
         IReadOnlyList<AutoloaderRelease> Autoloader,
         IReadOnlyList<KaihenRelease> Kaihen,
-        IReadOnlyDictionary<string, AutoloaderLayout> Layouts);
+        IReadOnlyDictionary<string, AutoloaderLayout> Layouts,
+        (string? Autoloader, string? Kaihen) RemoteDefaultTags);
 
     private static Catalog? _cached;
     private static Task<Catalog?>? _inFlight;
@@ -67,11 +68,14 @@ internal static class GitHubReleaseCatalog
             }
 
             // 書き込み配置の定義ファイルは任意。届かなければ内蔵分で続ける。
+            // 同じファイルの "default" 節が既定のバージョン選択も持つ。
             var layouts = LayoutCatalog.BuiltIn;
+            (string? Autoloader, string? Kaihen) remoteDefault = (null, null);
             try
             {
                 var layoutsJson = await client.GetStringAsync(LayoutCatalog.LayoutsUrl)
                     .ConfigureAwait(false);
+                remoteDefault = LayoutCatalog.ParseDefaultSelection(layoutsJson);
                 var parsed = LayoutCatalog.Parse(layoutsJson);
                 if (parsed.Count > 0)
                 {
@@ -91,7 +95,7 @@ internal static class GitHubReleaseCatalog
                 // 定義ファイル未配置・未達は内蔵分で続行する。
             }
 
-            _cached = new Catalog(autoloader, kaihen, layouts);
+            _cached = new Catalog(autoloader, kaihen, layouts, remoteDefault);
             return _cached;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException

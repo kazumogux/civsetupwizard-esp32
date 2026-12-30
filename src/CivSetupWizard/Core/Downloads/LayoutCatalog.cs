@@ -70,6 +70,31 @@ public static class LayoutCatalog
         return result;
     }
 
+    /// <summary>
+    /// 定義ファイルの "default" 節（既定のバージョン選択）を読む。形式:
+    /// { "default": { "autoloader": "1.7.7-beta", "kaihen": "1.0.0" }, ... }
+    /// 無い・読めない場合は両方 null。利用者が自分で選んだことがある
+    /// （設定に保存済み）場合はそちらが優先され、これは使われない。
+    /// </summary>
+    public static (string? Autoloader, string? Kaihen) ParseDefaultSelection(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("default", out var section)
+            || section.ValueKind != JsonValueKind.Object)
+        {
+            return (null, null);
+        }
+
+        string? Read(string key) =>
+            section.TryGetProperty(key, out var element)
+            && element.ValueKind == JsonValueKind.String
+            && element.GetString() is { Length: > 0 } value
+                ? value
+                : null;
+
+        return (Read("autoloader"), Read("kaihen"));
+    }
+
     private static bool TryParseLayout(JsonElement element, out AutoloaderLayout layout)
     {
         layout = null!;

@@ -258,7 +258,7 @@ internal static class Program
                 True(table["app.brand"].Contains("CivSetupWizard - ESP32", StringComparison.Ordinal), "brand");
             }
 
-            Equal("v1.1.0-pre", AppVersion.Display, "version display");
+            Equal("v1.1.0", AppVersion.Display, "version display");
         });
 
         Test("参照元の記事に関する語が文言に残っていない", () =>
@@ -2230,6 +2230,18 @@ internal static class Program
             Equal(0x390000L, LayoutCatalog.BuiltIn["1.7.0-beta"].KeysOffset, "builtin 1.7.0 keys");
             Equal(0x510000L, LayoutCatalog.BuiltIn["1.6.1-beta"].KeysOffset, "builtin 1.6.1 keys");
             Equal(5, LayoutCatalog.BuiltIn["1.7.6-beta"].Images.Count, "builtin images");
+
+            // 定義ファイルの "default" 節（既定のバージョン選択）。
+            const string withDefault = """
+                { "default": { "autoloader": "1.7.7-beta", "kaihen": "1.0.0" },
+                  "autoloader": { } }
+                """;
+            var remoteDefault = LayoutCatalog.ParseDefaultSelection(withDefault);
+            Equal("1.7.7-beta", remoteDefault.Autoloader, "remote default autoloader");
+            Equal("1.0.0", remoteDefault.Kaihen, "remote default kaihen");
+            var noDefault = LayoutCatalog.ParseDefaultSelection("{ \"autoloader\": { } }");
+            Equal(null, noDefault.Autoloader, "no default section autoloader");
+            Equal(null, noDefault.Kaihen, "no default section kaihen");
         });
 
         Test("キャッシュ再利用と SHA 不一致での停止", () =>

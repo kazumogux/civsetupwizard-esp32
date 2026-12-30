@@ -427,12 +427,16 @@ internal sealed class DisclaimerPage : WizardPage
             _kaihenReleases = catalog.Kaihen;
             PlacementSession.Layouts = catalog.Layouts;
 
-            // 保存済みタグが内蔵一覧に無く未解決なら、取得した一覧で解決する。
+            // 解決の優先順位: 利用者が選んで保存したタグ → 定義ファイルの
+            // 既定（"default" 節）→ 現在の選択（内蔵の既定）。
+            // 定義ファイルの既定は設定へ保存しない（ファイル側の変更に追従する）。
             var tags = PlacementSession.SavedVersionTags;
             var selection = PlacementSession.CurrentSelection;
             var autoloader = _autoloaderReleases.FirstOrDefault(r => r.Version == tags.Autoloader)
+                ?? _autoloaderReleases.FirstOrDefault(r => r.Version == catalog.RemoteDefaultTags.Autoloader)
                 ?? _autoloaderReleases.FirstOrDefault(r => r.Version == selection.Esp32Package.Version);
             var kaihen = _kaihenReleases.FirstOrDefault(r => r.Version == tags.Kaihen)
+                ?? _kaihenReleases.FirstOrDefault(r => r.Version == catalog.RemoteDefaultTags.Kaihen)
                 ?? _kaihenReleases.FirstOrDefault(r => r.Version == selection.Kaihen.Version);
             if (autoloader is not null && kaihen is not null)
             {
