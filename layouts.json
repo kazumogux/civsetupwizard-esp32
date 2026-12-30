@@ -1,6 +1,6 @@
 {
   "default": {
-    "autoloader": "1.7.7-beta",
+    "autoloader": "1.7.8-beta",
     "kaihen": "1.0.0"
   },
   "autoloader": {
