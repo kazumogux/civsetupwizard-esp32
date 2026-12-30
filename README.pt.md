@@ -39,18 +39,24 @@ instalação de homebrew (.nro) e ativação opcional do exFAT.
   jogo online ou atualizações de sistema).
 - **Tudo é por sua conta e risco.** O autor não se responsabiliza por danos
   ou perda de dados.
-- Esta ferramenta **não cria seu próprio exploit ou payload**. Ela baixa o
-  pacote oficial fixado do [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
-  para ESP32 (v1.7.0-beta), verifica com um pin SHA-256 e o `SHA256SUMS` do
-  zip, e grava. O firmware não vem incluído (o transporte LDN do ESP32 é
+- Esta ferramenta **não cria seu próprio exploit ou payload**. Ela grava o
+  pacote oficial do [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
+  para ESP32. A lista de versões na primeira página é buscada no GitHub, da
+  mais nova para a mais antiga, e a combinação mais nova é sempre selecionada
+  automaticamente (você pode mudá-la só naquela vez; a escolha não é salva, e
+  na próxima abertura volta para a mais nova). A primeira página também mostra
+  a combinação instalada da vez anterior. Os downloads são verificados
+  com o digest SHA-256 da API do GitHub e o `SHA256SUMS` do zip. O firmware não vem incluído (o transporte LDN do ESP32 é
   GPL-3.0-only/AGPL-3.0; os textos de licença estão em
   `third_party/Civ-Autoloader/`). Também funciona selecionar o pacote
   manualmente.
 - A página de instalação **sobrescreve o save atual do Civ VII do usuário** sem backup
   automático. Use um usuário separado, sem progresso. Apagar o save restaura
   o console, e reinstalar funciona quantas vezes quiser.
-- **O kaiHEN não vem incluído**, mas o assistente baixa uma build fixada
-  (fork SeanHeuc/kaihen 20261219.1, verificada por SHA-256) e instala em um
+- **O kaiHEN não vem incluído**, mas o assistente baixa a versão escolhida
+  (as versões oficiais da ouncebrew e do fork SeanHeuc/kaihen são misturadas
+  da mais nova para a mais antiga; verificada com o digest SHA-256 da API do
+  GitHub) e instala em um
   cartão SD removível. Uma pasta `kaihen/` existente é movida com data/hora;
   unidades de sistema/rede são bloqueadas. A formatação FAT32 está
   disponível na página de preparação do SD, com confirmação explícita (apaga o cartão inteiro).

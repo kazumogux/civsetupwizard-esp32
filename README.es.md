@@ -37,18 +37,25 @@ los modelos exclusivos de Japón no importan), instalación de software casero
   juego en línea ni actualizaciones del sistema).
 - **Todo es bajo tu responsabilidad.** El autor no responde de daños ni de
   pérdida de datos.
-- Esta herramienta **no crea su propio exploit ni payload**. Descarga el
-  paquete oficial fijado de [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
-  para ESP32 (v1.7.0-beta), lo verifica con un SHA-256 fijado y el
-  `SHA256SUMS` del zip, y lo graba. El firmware no viene incluido (su
+- Esta herramienta **no crea su propio exploit ni payload**. Graba el paquete
+  oficial de [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader)
+  para ESP32. La lista de versiones de la primera página se obtiene de GitHub,
+  de la más nueva a la más antigua, y siempre se selecciona automáticamente la
+  combinación más nueva (puedes cambiarla solo para esa vez; no se guarda, así
+  que al abrirla de nuevo vuelve a la más nueva). La primera página también
+  muestra la combinación instalada la vez anterior. Las
+  descargas se verifican con el digest SHA-256 de la API de GitHub y el
+  `SHA256SUMS` del zip. El firmware no viene incluido (su
   transporte LDN para ESP32 es GPL-3.0-only/AGPL-3.0; los textos de licencia
   están en `third_party/Civ-Autoloader/`). También puedes elegir el paquete
   manualmente.
 - La página de instalación **sobrescribe la partida de Civ VII del usuario actual** sin copia
   automática. Usa un usuario aparte sin progreso. Borrar la partida restaura
   la consola y se puede reinstalar cuantas veces quieras.
-- **kaiHEN no viene incluido**, pero el asistente descarga una versión fijada
-  (fork de SeanHeuc/kaihen 20261219.1, verificada con SHA-256) y la instala en
+- **kaiHEN no viene incluido**, pero el asistente descarga la versión elegida
+  (las versiones oficiales de ouncebrew y del fork SeanHeuc/kaihen se mezclan
+  de la más nueva a la más antigua; verificada con el digest SHA-256 de la
+  API de GitHub) y la instala en
   una tarjeta SD extraíble. Una carpeta `kaihen/` existente se aparta con
   marca de tiempo; las unidades de sistema/red están bloqueadas. El formateo
   FAT32 está en la página de preparación de la SD, con confirmación explícita (borra toda la tarjeta).

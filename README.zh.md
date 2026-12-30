@@ -31,15 +31,19 @@ CivSetupWizard - ESP32 是一个 Windows 设置向导，用于在 Switch 2（FW
 - 改机可能违反任天堂的使用条款，**主机或账号可能被 BAN（封禁）**。
 - 作业中和作业后都**不要让 Switch 联网**（包括 eShop、在线游戏和系统更新）。
 - **一切后果自负**，作者不对损坏或数据丢失负责。
-- 本工具**不自制 exploit 或 payload**。它下载固定版本的官方
+- 本工具**不自制 exploit 或 payload**。它写入官方
   [SeanHeuc/Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader) ESP32
-  包（v1.7.0-beta），用 SHA-256 固定值和 zip 内的 `SHA256SUMS` 验证后写入。
+  包。第一页的版本列表从 GitHub 按最新顺序获取，并始终自动选择最新组合
+  （可以只在本次手动更改，但不会保存，下次启动仍会回到最新组合）。
+  第一页还会显示上次安装的版本。下载会用 GitHub API 的 SHA-256 digest 和
+  zip 内的 `SHA256SUMS` 验证。
   固件不随工具打包（其 ESP32 LDN 传输部分为 GPL-3.0-only/AGPL-3.0，许可证
   文本在 `third_party/Civ-Autoloader/`）。也可以手动选择软件包。
 - 「安装」页会**覆盖当前用户的 Civ VII 存档**，且没有自动备份。请使用没有
   进度的其他用户。删除存档即可恢复主机状态，也可以反复重新安装。
-- **kaiHEN 不随工具打包**，但向导会下载固定版本（SeanHeuc/kaihen fork
-  20261219.1，SHA-256 验证）并安装到可移动 SD 卡。已有的 `kaihen/` 文件夹会
+- **kaiHEN 不随工具打包**，但向导会下载你选择的版本（官方 ouncebrew 与
+  SeanHeuc/kaihen fork 的版本按最新顺序混合显示；用 GitHub API 的 SHA-256
+  digest 验证）并安装到可移动 SD 卡。已有的 `kaihen/` 文件夹会
   带时间戳移开；系统/网络驱动器会被阻止。「SD 准备」页可经明确确认后格式化
   FAT32（会清空整张卡）。
 - **prod.keys 必须是你自己的**（从你的 Switch 1 提取）。只读取 LDN 所需的
